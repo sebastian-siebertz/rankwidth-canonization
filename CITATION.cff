@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Please cite the paper when using this formalization."
+title: "Graph canonization parameterized by rank-width"
+authors:
+  - family-names: Siebertz
+    given-names: Sebastian
+    affiliation: University of Bremen
+repository-code: "https://github.com/sebastian-siebertz/rankwidth-canonization"
+preferred-citation:
+  type: unpublished
+  title: "Graph canonization parameterized by rank-width"
+  authors:
+    - family-names: Siebertz
+      given-names: Sebastian
+  year: 2026
+  doi: "10.5281/zenodo.25768006"

@@ -1,0 +1,2953 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=29mm,top=28mm,bottom=29mm,headheight=22pt,headsep=13pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,mathtools}
+\usepackage{newpxtext,newpxmath}
+\usepackage[final,protrusion=true,expansion=true]{microtype}
+\usepackage{enumitem,xcolor,fancyhdr,tikz,caption,flafter}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds,decorations.pathreplacing,shapes.geometric}
+\definecolor{ink}{HTML}{163954}
+\definecolor{teal}{HTML}{087D78}
+\definecolor{rust}{HTML}{AD4C2B}
+\definecolor{pale}{HTML}{EDF6F6}
+\colorlet{blue}{ink}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=teal,urlcolor=teal,
+  bookmarksnumbered=true,breaklinks=true,bookmarksopen=false]{hyperref}
+\hypersetup{pdftitle={Graph canonization parameterized by rank-width}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newcommand{\rk}{\operatorname{rk}}
+\newcommand{\cl}{\operatorname{cl}}
+\newcommand{\atoms}{\mathcal A}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\up}[1]{{#1}^{\uparrow}}
+\newcommand{\Sym}{\operatorname{Sym}}
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\rw}{\operatorname{rw}}
+\newcommand{\cw}{\operatorname{cw}}
+\newcommand{\arxiv}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\runningtitle}{Graph canonization parameterized by rank-width}
+\newcommand{\paperhead}[2]{%
+  \begin{center}
+  \vspace*{3mm}
+  {\fontsize{20}{24}\selectfont\bfseries\color{ink}#1\par}
+  \vspace{3mm}
+  {#2\par}
+  \end{center}
+  \thispagestyle{plain}}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.35em}
+\setlist{itemsep=2.2pt,topsep=5pt,parsep=1pt,leftmargin=1.8em}
+\setlist[enumerate]{label=\textup{(\roman*)}}
+\captionsetup{font=small,labelfont={bf,color=ink},labelsep=period,
+              margin=5mm,skip=7pt}
+\widowpenalty=10000 \clubpenalty=10000 \displaywidowpenalty=10000
+\relpenalty=10000 \binoppenalty=10000
+\predisplaypenalty=10000 \postdisplaypenalty=400
+\raggedbottom
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{ink}\sffamily\runningtitle}
+\fancyhead[R]{\small\color{ink}\sffamily\thepage}
+\renewcommand{\headrulewidth}{.35pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ink!45}\leaders\hrule height\headrulewidth\hfill}}
+\newcommand{\overview}[1]{\par\medskip\noindent\textbf{\color{ink}#1}\enspace\ignorespaces}
+
+\usepackage[all,defaultlines=3]{nowidow}
+\displaywidowpenalties 3 10000 10000 0\relax
+\newcommand{\cost}{2^{O(k^2)}n^{O(1)}}
+\author{Sebastian Siebertz}
+\hypersetup{pdfauthor={Sebastian Siebertz}}
+\begin{document}
+\paperhead{Graph canonization\\parameterized by rank-width}
+  {\color{black}{\large Sebastian Siebertz\par}
+   \vspace{1mm}
+   {\small University of Bremen\par}
+   \href{mailto:siebertz@uni-bremen.de}{\color{black}\small\texttt{siebertz@uni-bremen.de}}\par
+   {\small\href{https://doi.org/10.5281/zenodo.25768006}{doi:10.5281/zenodo.25768006}}}
+
+\begin{abstract}
+  \noindent
+We prove that graph canonization is fixed-parameter tractable when parameterized by rank-width.
+More precisely, given a vertex-colored graph on~$n$ vertices of rank-width~$k$, we compute a canonical copy of the graph and all isomorphisms to this copy in time~$\cost$.
+\end{abstract}
+
+\section{Introduction}
+
+How can we put the vertices of a graph in an order that depends only on the graph?
+Of course, if two vertices can be interchanged by an automorphism, we cannot hope to say which of the two should come first.
+We may, however, ask that we always obtain the same adjacency matrix, no matter in which order the vertices were given to us.
+This is the \emph{graph canonization problem}.
+
+How can we compute a canonical form of a graph?
+A natural idea is to proceed recursively.
+We divide the vertex set into two smaller parts, compute a canonical form of each of the two induced subgraphs, and then put the two graphs together again.
+Of course, we also have to remember how the vertices of the two parts are connected to each other.
+And how should we choose the partition in the first place?
+Ideally, we would like to choose it in such a way that every isomorphism between two graphs maps the partition of the first graph to the partition of the second.
+
+Let us consider a star with at least three leaves, all of the same color.
+We can easily separate the center from the leaves.
+But how should we continue with the set of leaves?
+Every permutation of the leaves is an automorphism of the star.
+Hence there is no way to divide them into two nonempty parts in an isomorphism-invariant way.
+There is, however, a very natural partition into more than two parts.
+We simply put each leaf into a part of its own.
+
+In general, how can we find such a partition and then put the parts together efficiently?
+A rank decomposition tells us how to divide a graph into smaller and smaller parts, so that the adjacency between each part and the rest of the graph is given by a matrix of small rank.
+For many algorithmic applications we may start with any such decomposition.
+For canonization, however, we have to explain why two different decompositions of the very same graph lead to the same answer.
+
+For every fixed rank-width we have known for some time how to canonize graphs in polynomial time.
+For instance, the algorithm of Grohe and Neuen~\cite{gn} takes time~\mbox{$O(n^{3k+7}\log n)$} on graphs with~$n$ vertices and rank-width at most~$k$.
+It remained open whether we can canonize graphs of rank-width~$k$ in fixed-parameter time, that is, in time~\mbox{$f(k)n^{O(1)}$} for some computable function~$f$.
+
+Until very recently, this question was open even for testing whether two given graphs are isomorphic~\cite{gn,neuen}.
+The first version of a preprint contributed by Curticapean~\cite{hex} gave a fixed-parameter algorithm for finding all isomorphisms between two graphs.
+The second version, which appeared shortly afterwards, improved the dependence on the rank-width from~\mbox{$2^{O(k^2)}$} to~\mbox{$2^{O(k\log k)}$}~\cite{hex2}.
+
+The question whether we can also canonize graphs in fixed-parameter time remained open~\cite{hex}.
+In this paper we answer this question in the affirmative.
+
+\subsection{Our result}
+
+All graphs considered in this paper are finite, simple and undirected.
+Isomorphisms must preserve vertex colors.
+For the running times we assume that the colors of a graph on~$n$ vertices belong to~$[n]=\{1,\ldots,n\}$.
+If the colors are strings, we can first number the distinct strings in lexicographic order and restore their names in the canonical copy.
+
+A \emph{canonical form} assigns to every graph~$G$ on~$n$ vertices an isomorphic copy~$\operatorname{can}(G)$ on~$[n]$ so that isomorphic graphs are assigned identical copies, including the colors.
+We call an isomorphism from~$G$ to this copy a \emph{labeling} of~$G$.
+Given any one such labeling~$\pi$, all the others are obtained by first applying an automorphism of~$G$ and then applying~$\pi$.
+Hence we can describe all labelings by giving the map~$\pi$ and a set of generators of~$\Aut(G)$.
+
+Let~$M$ be the adjacency matrix of a graph~$G$ with vertex set~$V$.
+For a set~$X\subseteq V$, the \emph{cut rank} of~$X$ is
+\[
+             \rho(X)=\rk_{\F} M[X,V\setminus X].
+\]
+
+All ranks and vector spaces in what follows are over the field~$\F$ with two elements.
+A \emph{rank decomposition} of~$G$ is a tree of maximum degree three whose leaves are in one-to-one correspondence with the vertices of~$G$.
+Each edge of the tree gives a partition of the leaves into two sets.
+The width of the decomposition is the largest cut rank of such a set, and the \emph{rank-width}~$\rw(G)$ is the least width of a rank decomposition of~$G$.
+The graphs of rank-width zero are precisely the edgeless graphs.
+
+We can now state our main result.
+The same algorithm works for every rank-width~$k$, and the degree of the polynomial in~$n$ is independent of~$k$.
+We do not need a rank decomposition as part of the input.
+
+\begin{theorem}\label{main}
+There is a deterministic algorithm that, given a vertex-colored graph~$G$ on~$n$ vertices of rank-width~$k$, computes a canonical form of~$G$ and all isomorphisms from~$G$ to this form in time~\mbox{$\cost$}.
+\end{theorem}
+
+Rank-width is closely related to clique-width.
+Oum and Seymour~\cite{os} proved that for every nonempty graph~$G$ we have
+\[
+          \rw(G)\ \le\ \cw(G)\ \le\ 2^{\rw(G)+1}-1.
+\]
+
+Thus the same classes of graphs have bounded rank-width and bounded clique-width.
+For the following consequence we use the first inequality.
+
+\begin{corollary}\label{cor:cw}
+Given a vertex-colored graph~$G$ on~$n$ vertices of clique-width~$c$, we can compute a canonical form of~$G$ and all isomorphisms from~$G$ to this form in time~\mbox{$2^{O(c^2)}n^{O(1)}$}, without a clique-width expression.
+\end{corollary}
+
+For instance, on graphs of rank-width at most~$\sqrt{\log n}$ the algorithm runs in polynomial time.
+We shall see that the quadratic exponent in the parameter comes up rather naturally.
+When the cut rank is~$k$, a change of basis at the cut is described by a binary matrix with just~$k^2$ entries.
+
+\subsection{Related work}
+
+Once we can canonize graphs, we can test two graphs for isomorphism simply by comparing their canonical forms.
+The question of how to pass in the other direction, from isomorphism testing to canonization, has a long history going back to the work of Babai and Luks~\cite{bl}.
+Babai gave a quasipolynomial time algorithm for graph isomorphism~\cite{babai} and subsequently described how to extend his approach to canonization~\cite{canon}.
+For isomorphism testing on general graphs, Hajiaghayi and JafariRaviz~\cite{hj} reported a running time of~\mbox{$n^{O(\log n)}$}.
+Two recent preprints, by Chen and Li~\cite{cl} and by Hajiaghayi and JafariRaviz~\cite{hj2}, report a running time of~\mbox{$n^{o(\log n)}$}.
+For a general approach to canonizing combinatorial objects, including objects built from permutation groups, we refer to Schweitzer and Wiebking~\cite{sw}.
+
+It is instructive to compare the situation for rank-width with that for treewidth.
+For graphs of bounded treewidth, Lokshtanov, Pilipczuk, Pilipczuk and Saurabh~\cite{lpps} gave the first fixed-parameter algorithm for isomorphism testing and, in fact, also for canonization.
+For graphs of treewidth~$t$, Grohe, Neuen, Schweitzer and Wiebking~\cite{gnsw} improved the running time for canonization to~\mbox{$2^{O(t^2\log t)}n^{O(1)}$}.
+Here we can also apply Theorem~\ref{main} directly.
+Indeed, as the rank-width is at most~$t+1$ by a result of Oum~\cite{oum}, we obtain a running time of~\mbox{$2^{O(t^2)}n^{O(1)}$}.
+For other aspects of this problem we refer to the logspace canonization algorithm of Elberfeld and Schweitzer~\cite{es}, the isomorphism algorithm of Wiebking~\cite{wiebking}, and the survey of Neuen~\cite{neuen}.
+
+One way of going beyond bounded treewidth is to exclude a fixed graph~$H$ as a minor.
+Lokshtanov, Pilipczuk, Pilipczuk and Saurabh~\cite{minor} gave a canonization algorithm for these graphs with running time~\mbox{$f(H)n^{O(1)}$}.
+For graphs excluding a subdivision of~$K_h$, recent preprints report a running time of~\mbox{$n^{O(\log h)}$} for canonization~\cite{ganz} and of~\mbox{$2^{O(\log^2 h)}n^{O(1)}$} for isomorphism testing~\cite{ycz}.
+
+Bounded rank-width allows for quite different graphs.
+For example, every complete graph on at least two vertices has rank-width one, whereas its treewidth is one less than its number of vertices.
+
+Oum and Seymour~\cite{os} introduced rank-width in their work on approximating clique-width.
+The problem of finding a decomposition of small width has since been studied extensively.
+Courcelle and Oum~\cite{co} established fixed-parameter tractability for rank-width.
+For algorithms constructing decompositions see, in particular, Hlin\v{e}n\'y and Oum~\cite{ho}, Jeong, Kim and Oum~\cite{jko}, and the almost-linear time algorithm of Korhonen and Soko{\l}owski~\cite{ks}.
+Kwon~\cite{kwon} recently gave a fixed-parameter factor-two approximation for clique-width itself.
+For our purposes a particularly useful result is the algorithm of Korhonen and Oum~\cite{ko} for branch-width of connectivity functions.
+Applied to the cut-rank function, it gives us an optimal rank decomposition within the time bound of Theorem~\ref{main}.
+
+A different approach to constructing decompositions comes from logic.
+In a recent paper~\cite[Theorem~1.1]{siebertz} we showed that for every fixed~$k$ there is a transduction in monadic second-order logic that maps every graph of clique-width at most~$k$ to at least one clique expression of width bounded in terms of~$k$.
+One may wonder whether this already gives a canonization algorithm.
+The difficulty is that different choices of the parameters of the transduction may give very different clique expressions for the same graph.
+While the family of all these expressions is isomorphism-invariant, it is not clear how to choose one of them canonically in fixed-parameter time.
+
+Das, Enduri and Reddy~\cite{der} gave a polynomial time isomorphism test for graphs of clique-width at most three.
+The first polynomial time test for every fixed rank-width is due to Grohe and Schweitzer~\cite{gs-rank}.
+Their algorithm makes use of a canonical treelike decomposition.
+An important ingredient is their work on computing with tangles~\cite{gs-tangle}, a concept introduced by Robertson and Seymour~\cite{rs} in the Graph Minors series.
+Grohe and Neuen~\cite{gn} then showed that the~$(3k+4)$-dimensional Weisfeiler--Leman algorithm identifies every graph of rank-width at most~$k$.
+This is how they obtained the canonization algorithm mentioned above.
+Levet, Rombach and Sieger~\cite{lrs} showed that for fixed rank-width canonization can even be carried out in the parallel complexity class~$\mathrm{TC}^2$.
+A recent preprint of Kalampakas~\cite{kal} improves the bound on the Weisfeiler--Leman dimension to~$3k+1$ for~$k\ge 1$.
+
+\overview{Isomorphism and canonization for rank-width.}
+Let us return to the question of Grohe and Neuen~\cite[Section~6]{gn} and Neuen~\cite[Question~6.2]{neuen} about fixed-parameter tractability of isomorphism testing.
+Given two vertex-colored graphs on~$n$ vertices each, let~$r$ be the smaller of their rank-widths.
+Theorem~1.1 of~\cite{hex} gives a running time of~\mbox{$2^{r^{O(1)}}n^{O(1)}$} for finding all isomorphisms between them.
+With the string isomorphism bound of Hajiaghayi and JafariRaviz~\cite[Proposition~7.2]{hj}, this becomes~\mbox{$2^{O(r^2)}n^{O(1)}$}.
+The second version of the preprint~\cite{hex2} reports a faster algorithm that finds all isomorphisms between the two graphs and counts them in time~\mbox{$2^{O(r\log r)}n^{O(1)}$}.
+Theorem~\ref{main} gives the quadratic exponent for the stronger task of canonization.
+
+Let us see why this also gives all isomorphisms in time~\mbox{$2^{O(r^2)}n^{O(1)}$} even when the two rank-widths are very different.
+We try the widths~$1,2,\ldots$ on both graphs and stop as soon as one of them passes the width test.
+If the other graph fails at this width, the graphs cannot be isomorphic.
+Otherwise we may canonize both within the claimed time bound.
+If their canonical forms agree, we compose a labeling of the first graph with the inverse of a labeling of the second.
+Together with the generators for the first graph, this describes all isomorphisms.
+
+\section{An outline of the proof}\label{sec:overview}
+
+Before giving the details, let us see how one might try to use a rank decomposition for canonization.
+We shall start at the leaves, where there is very little to do, and ask what we would like to know when we come to an inner node.
+This will also explain why we have to take some care in choosing the pieces on which we recurse.
+
+\overview{What do we have to remember about a piece?}
+Let~$X$ be one side of a cut.
+Two vertices of~$X$ with the same neighbors outside~$X$ can be treated alike when we insert the edges to the rest of the graph.
+We call each class of vertices with the same exterior neighborhood a \emph{port} of~$X$.
+We would like to number the vertices of~$G[X]$ and record at every vertex the name of its port.
+If we have done this for the two children of a node, we can read off which pairs of ports to join, put the two numbered graphs next to one another and insert all missing edges between them.
+The order of the two children is of little concern, as we can simply try both orders and take the smaller answer.
+
+The difficulty is that we do not have names for the ports.
+For example, we cannot use the first vertex outside~$X$ to tell two ports apart, as the first vertex might be a different one in a second copy of our graph.
+Here we may use the fact that the ports are rows of a matrix.
+If the rank is~$b$, we choose a basis among these rows and give every row its coordinates in this basis.
+Since there are at most~$2^b$ distinct rows, we can try all ordered bases in at most~$2^{b^2}$ ways.
+We keep one numbered copy for each basis.
+An isomorphism takes bases to bases and preserves coordinates.
+
+The idea of giving names to the distinct rows of a cut matrix is also used in the isomorphism algorithm of~\cite{hex}.
+Where the two approaches differ is in how long we need to remember these names.
+In~\cite{hex} we may still have to compare names introduced at several earlier cuts.
+In our approach, once we have computed the table of a piece, we can forget all names except those of its ports.
+To keep the tables small, we therefore have to control the dimension of the space spanned by the ports of each piece throughout the recursion.
+
+\overview{Why do we need to look outside?}
+Suppose that, whenever we divide a piece into two parts, the matrix between the two parts has rank one.
+How many ports can a piece have after several such divisions?
+Consider the matching in Figure~\ref{fig:matching}.
+We can remove the vertices on the right one at a time, and at each step there is only one edge to the vertex we remove.
+In the end, however, every vertex on the left has a different neighbor outside, and the corresponding rows are even linearly independent.
+Thus we cannot bound the size of the table from the ranks between siblings alone.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm, every node/.style={font=\small,text=ink},
+    dot/.style={circle,draw=ink,thick,fill=white,inner sep=2pt}]
+  \foreach \s in {0,1,2}{
+    \begin{scope}[xshift=\s*4.85cm]
+       \ifcase\s
+         \filldraw[fill=pale,draw=teal,rounded corners=5pt] (-.78,-.31) rectangle (2.24,2.1);
+         \node[font=\small\sffamily] at (.73,-.71) {Before the first cut};
+       \or
+         \filldraw[fill=pale,draw=teal,rounded corners=5pt]
+          (-.78,-.31) -- (2.24,-.31) -- (2.24, .9) -- (.73,.9)
+          -- (.73,2.1) -- (-.78,2.1) -- cycle;
+         \node[font=\small\sffamily] at (.73,-.71) {After two cuts};
+       \or
+         \filldraw[fill=pale,draw=teal,rounded corners=5pt] (-.78,-.31) rectangle (.73,2.1);
+         \node[font=\small\sffamily] at (.73,-.71) {After four cuts};
+       \fi
+       \foreach \i in {1,2,3,4}{
+          \pgfmathsetmacro{\y}{.6*(4-\i)}
+          \ifnum\i>\numexpr2*\s\relax
+             \draw[ink,semithick] (0,\y)--(1.46,\y);
+          \else
+             \draw[rust,thick,densely dashed] (0,\y)--(1.46,\y);
+          \fi
+          \node[dot,fill=teal] at (0,\y) {};
+          \node[dot] at (1.46,\y) {};
+          \node[anchor=east] at (-.06,\y) {$a_{\i}$};
+          \node[anchor=west] at (1.52,\y) {$b_{\i}$};
+       }
+    \end{scope}
+  }
+\end{tikzpicture}
+\caption{At each step we remove just one vertex~$b_i$ from the shaded piece.
+The dashed edges go to vertices removed earlier.
+With~$m$ edges in the matching the last cut matrix is the identity matrix of order~$m$, although each individual split has rank one inside the piece being split.}
+\label{fig:matching}
+\end{figure}
+
+\overview{Keeping the cut rank small.}
+Our first idea is to replace the outside of a piece by a few vertices, which we call markers.
+If the cut rank is~$b$, we need only~$b$ markers, one for each of a basis of the rows as seen \emph{from the outside}.
+We prescribe on which side of a cut each marker must lie, and find a cut of minimum rank with this property.
+What is useful about such a cut is that if we apply it to any subset of our piece, the cut rank of neither of the two parts can exceed that of the subset.
+This follows from the two submodularity inequalities for the cut-rank function.
+
+We try all choices for the markers and their two sides.
+Once~$b>3k$, at least one of the resulting cuts brings down the rank on both sides.
+To see this we look at an edge of a rank decomposition that divides the markers as evenly as possible.
+This is a typical use of the given tree in our proof.
+It tells us that a good cut is present among the cuts we have computed.
+We need never decide which of them it is.
+
+\overview{Making the same recursive calls.}
+Suppose now that we have a family of cuts, each of small rank, and that we have several ways of ordering them.
+We would like to apply all cuts, one after the other, using the markers to bring down the cut rank whenever necessary.
+If we do this in two different orders, the marker cuts may be different, and so may the final pieces.
+Making a fresh recursive call for every piece in every order could multiply the running time by a function of~$k$ at each level.
+
+Here a simple observation helps.
+Once we have finished with the first order, we can repeat the entire construction for the second order on the pieces we already have.
+Each original cut has already been made, so only marker cuts can still divide a piece.
+And we have just seen that a marker cut works on every subset of the piece on which we found it.
+Hence we can take the common refinement for all orders, without any further increase in the cut rank.
+We now have just one collection of recursive calls.
+
+\overview{Many children.}
+There is a second way in which we may arrive at a large family of pieces.
+As in the example of the star, these pieces may have no natural order at all.
+In our application, whenever this happens, the matrix between any union of children and the remaining children has small rank.
+This allows us to find a small number of vertices whose adjacencies tell us how to join all the children.
+We call these vertices \emph{probes}.
+The idea is to choose a largest nonsingular submatrix between two unions of children and use its rows and columns to recover the other entries.
+Some pairs of children on the same side still need attention, but a second choice of probes suffices.
+We show in Section~\ref{sec:states} how to search for the probes without trying all tuples of vertices.
+
+\overview{Where do we find the cuts?}
+So far we have described how we deal with a family of cuts once we have found it.
+To find the cuts, we use the notion of a tangle.
+Informally, a tangle points to a highly connected part of the graph by choosing, for every cut of small order, the side on which this part lies.
+We call the other side small.
+If two tangles disagree on a cut, we can use this disagreement to separate them.
+Following Grohe and Schweitzer~\cite{gs-tangle,gs-rank} and~\cite{hex}, we do this until we are left with at most one tangle at each order under consideration.
+We now treat each set of vertices we have already processed as a single unit, which we call an atom.
+Here we build on the decomposition in Sections~4--6 of~\cite{hex}.
+In particular, we use the distinction between active and passive atoms, the short descriptions of tangles and the method for counting cuts.
+We give the details because we change both the way we choose the cuts and the way we put the pieces together.
+
+Once there is at most one tangle at each order, we first consider sets~$X$ for which a balanced cut is easy to find.
+We call them suitable sets.
+For example, every subset of a small side is suitable.
+The property we need is that, if~$X$ has enough atoms, some proper subset containing at least a sixth of them has cut rank at most that of~$X$.
+To turn this existence statement into a choice respected by isomorphisms, we use the space spanned by the ports of~$X$.
+For each hyperplane we look for a large set of small cut rank whose ports lie in that hyperplane.
+A basis orders the hyperplanes, so we can use our common refinement argument.
+If this search gives us nothing, two distinct largest proper subsets of the desired rank either cover~$X$ or have very small intersection.
+We shall see that we are then left with at most six choices, or with precisely the kind of partition into many children that we can handle by probes.
+
+\overview{Getting started.}
+It remains to get to suitable sets in the first place.
+Here we have some freedom, since we have to do this only once after the tangles have stopped distinguishing parts of the graph.
+The key is to give the atoms weights in such a way that every two small sides together miss an appreciable amount of weight.
+We can do this by repeatedly increasing the weights of atoms that are often missed by the best pairs.
+We use all pairs that tie for the optimum, so that the resulting distribution is invariant.
+
+After removing two or three small sides, either all pieces are suitable or we are left with a piece on which every small side has very little weight.
+In the latter case we use the distance argument of~\cite{hex}.
+We choose a balanced cut of small rank uniformly at random and take the distance between two atoms to be the probability that the cut separates them.
+We can compute this probability exactly.
+A ball of appreciable weight gives a useful cut.
+If all balls of a certain radius have very little weight, we use the argument of~\cite[Lemma~6.3]{hex} to predict the adjacencies of distant vertices from a small table.
+Subtracting these predicted entries leaves small components, many of which we can put together by our procedure for many children.
+
+\overview{From the tables to the answer.}
+At the very end there is no vertex outside our piece.
+All ports have the same empty name, so we are left with just one numbered graph.
+We can now also find a map to this graph.
+For instance, to test whether a vertex can be given the number one, we give this vertex a new color in the input and give vertex one the same new color in the numbered graph.
+We canonize both colored graphs again and compare the answers.
+In this way we can prescribe more and more images, and the same idea gives generators of the automorphism group.
+
+It is worth pointing out where we can afford to repeat work.
+Within a suitable set all choices of an order give the same recursive calls.
+We are free to try several ways of reaching the suitable sets, since we do this just once in a terminal problem.
+And once we have computed the table of a set that we contract to an atom, we use the very same table throughout the rest of the computation.
+
+\overview{Organization of the paper.}
+Section~\ref{sec:states} explains how to construct the numbered copies.
+Sections~\ref{sec:hierarchy} and~\ref{sec:refinement} describe the recursion on tangles and introduce the markers.
+Section~\ref{sec:suitable} contains the recursion on suitable sets, and Sections~\ref{sec:initial} and~\ref{sec:metric} explain how to reach these sets.
+We put the arguments together and obtain the labelings in Section~\ref{sec:assembly}.
+To keep the proof self-contained we give the algorithms for finding and counting cuts, listing tangles and computing a rank decomposition in Appendix~\ref{sec:queries}.
+
+\overview{Conventions.}
+We call a family of objects \emph{equivariant} if every isomorphism of the input graphs maps one family onto the other.
+In particular, on a single graph the family is preserved by every automorphism.
+An individual member need not be fixed.
+When taking the least of several numbered graphs or records we use a fixed unambiguous encoding and compare strings lexicographically.
+We shall use the word \emph{order} of a set for its cut rank.
+
+For an edgeless graph we simply number the vertices in order of their colors.
+The transpositions of vertices of the same color generate the full automorphism group.
+We may therefore assume from now on that the input graph~$G$ has an edge, so that its rank-width~$k$ is at least one.
+
+\section{How to put the pieces together}\label{sec:states}
+
+Suppose that we have already numbered the vertices of two disjoint pieces~$Y$ and~$Z$ of our graph.
+What information do we need to put the two numbered graphs together?
+If we replace a vertex in~$Y$ by another vertex of the same port, its neighbors in~$Z$ stay the same.
+The same holds with the roles of~$Y$ and~$Z$ interchanged.
+Hence between a port of~$Y$ and a port of~$Z$ we have either all edges or no edges.
+It therefore suffices to give each vertex the name of its port.
+Let us first see how to choose these names.
+
+\paragraph{Naming the ports.}
+Consider a piece~$X$ of order~$q=\rho(X)$.
+We identify each port with its row in~$M[X,V\setminus X]$.
+These rows span a space of dimension~$q$, the \emph{port space} of~$X$.
+We choose an ordered basis~$\xi$ from the distinct rows and use the coordinates of a port in this basis as its name.
+We call this binary word of length~$q$ the~\emph{$\xi$-word} of the port.
+An isomorphism permutes the columns of the matrix and hence preserves all linear relations among its rows.
+In particular, if we carry the basis along with the isomorphism, the words stay the same.
+
+We can afford to try all these bases.
+Indeed, each of the~$q$ basis vectors can be chosen in at most~$2^q$ ways.
+We keep a table for~$X$ with one entry for each basis, hence at most~$2^{q^2}$ entries.
+The entry for~$\xi$ is a copy of~$G[X]$ on~$[|X|]$ in which each vertex carries its color and the~$\xi$-word of its port.
+Even when two copies are equal, we keep both indices, since the basis tells us which actual port each word names.
+
+We require the following invariant.
+Whenever an isomorphism of the input graphs takes one occurrence of~$X$ in our construction to another, together with all its specified parameters, the entries for corresponding bases are equal.
+We ask for this only for isomorphisms of the whole inputs.
+At the root, where~$X=V$, the unique basis is empty, and deleting the empty words gives us a canonical copy of~$G$.
+
+\paragraph{Joining two children.}
+The table of a singleton is immediate.
+Suppose now that~$Y$ and~$Z$ partition~$X$ and that we have computed their tables.
+Fix a basis for~$X$.
+We try both orders of the children and all pairs of entries from their tables.
+For each pair we put the two numbered copies one after the other and insert the edges between them, using the ports as described above.
+By restricting a child row to~$V\setminus X$ we also find its parent port, so we can replace every child word by the appropriate parent word.
+Each result is a copy of~$G[X]$, and the least result satisfies our invariant.
+The same rule works for any fixed number of children.
+
+Often we will have several ways of splitting~$X$, possibly depending on its basis.
+We may use any nonempty equivariant family of such choices and take the least result for the given basis.
+A choice can itself be a tree of successive binary splits.
+If several trees end at the same pieces with the same rules for the remaining computation, we compute the tables of these pieces just once.
+At each step we pass on only numbered graphs with port words, so the size of an entry is independent of the depth of the tree.
+
+\subsection{Joining many children}
+
+If there are no edges between the children, we can simply choose a least copy of each child with the parent words and sort these copies.
+We would like to do much the same when there are edges between the children.
+We shall see that this is possible if every cut obtained by putting whole children on either side has small rank inside~$X$.
+We call such a partition a \emph{split with bounded unions}.
+
+\begin{lemma}\label{lem:rwportminor}
+Let the children form a partition of~$X$, and suppose that
+\[
+  \rk M[I,X\setminus I]\le b
+  \qquad\text{for every union~$I$ of children.}
+\]
+Fix the parent port words.
+For each child let us be given a nonempty family of numbered copies displaying its ports.
+Suppose that isomorphisms carry each family to the corresponding family under the induced maps on ports.
+Let~$L$ be the total size of the supplied copies.
+Then we can compute an invariant numbered copy of~$G[X]$ with the parent port words in time~\mbox{$2^{O(b^2)}(n+L)^{O(1)}$}.
+\end{lemma}
+
+\begin{proof}
+Our idea is to select a few vertices, which we call \emph{probes}, and to record for each vertex its adjacencies to the probes in other children.
+We shall need at most~$6b$ probes to recover all edges between children.
+Once we have these records, we can again sort the copies.
+The second part of the proof explains how to find the probes without trying all tuples of vertices.
+
+\paragraph{The first probes.}
+Take two ordered lists~$\alpha,\beta$ of vertices of~$X$ of the same length~$d$.
+We require that no child meets both lists and that~$C=M[\alpha,\beta]$ is invertible.
+Let~$A$ be the union of the children meeting~$\alpha$ and let~$B$ be the union of those meeting~$\beta$.
+Choose~$d$ as large as possible.
+This maximum is exactly the largest rank of a cut between unions of children.
+Indeed, every such minor lies in a cut matrix, and every cut matrix contains an invertible minor of its rank.
+In particular we have~$d\le b$.
+
+Let~$x,y$ belong to different children, with~$x\notin B$ and~$y\notin A$.
+Appending~$x$ to~$\alpha$ and~$y$ to~$\beta$ still leaves the two lists in disjoint families of children.
+By maximality of~$d$ the enlarged matrix is singular, so
+\begin{equation}\label{eq:rwportdecode}
+  M[x,y]=M[x,\beta]\,C^{-1}M[\alpha,y].
+\end{equation}
+Indeed, subtracting the linear combination of the first~$d$ rows with coefficients~$M[x,\beta]C^{-1}$ from the last row leaves zeros in the first~$d$ positions.
+The last entry must then be zero as well.
+We may also interchange~$x$ and~$y$.
+Thus the only pairs of different children still to consider are those both in~$A$ or both in~$B$.
+If~$d=0$, all entries between children are zero and we need no probes.
+
+\paragraph{The additional probes.}
+Fix a child~$D$ in~$A$.
+To read the entries between~$D$ and the other children in~$A$, we use the rectangle
+\[
+                 R_D=M[A\setminus D,B\cup D].
+\]
+Its rows and columns lie on opposite sides of the cut at~$A\setminus D$, so its rank is at most~$d$.
+The key observation is that we can reuse every row of~$\alpha$ outside~$D$.
+Indeed, if~$e_D$ positions of~$\alpha$ lie in~$D$, the remaining~$d-e_D$ rows are independent on~$\beta$.
+We take the lexicographically first subsequence of~$d-e_D$ column positions of~$\beta$ giving an invertible minor on these rows.
+
+We extend this minor within~$R_D$ until its size is the rank of~$R_D$.
+Indeed, if the minor is still too small, some entry of~$R_D$ must fail the identity~\eqref{eq:rwportdecode} for this minor.
+Otherwise the entire rectangle would factor through the minor.
+We can therefore add the row and column of this entry, keeping the minor invertible.
+We need at most~$e_D$ new rows and as many new columns, since~$\rk R_D\le d$.
+
+We do this for every child in~$A$ and, with the two lists interchanged, for every child in~$B$.
+Each of the first~$2d$ positions belongs to just one child.
+Hence the number of probe positions we need is at most
+\[
+                       2d+2\sum_D e_D=6d .
+\]
+This tells us how to choose probes if we are given the first minor.
+We next explain how to recognize a good choice using only the entries between probes.
+
+\paragraph{An example.}
+Figure~\ref{fig:probes} shows why we may need the second step.
+Let us take four children and the following five edges between them, where we write~$ij$ for the edge joining~$i$ and~$j$.
+\[
+ P=\{0,1\}, \quad Q=\{2,3\}, \quad R=\{4\}, \quad S=\{5\},
+ \qquad 03,05,12,14,35.
+\]
+The lists~\mbox{$\alpha=(0,1)$} and~\mbox{$\beta=(2,5)$} give an invertible minor.
+Only the two cuts with three vertices on each side could have rank larger than two.
+On the side~$P\cup R$ row~$4$ is zero, and on~$P\cup S$ rows~$0$ and~$5$ agree.
+Hence~$d=2$.
+In~$R_S$ we keep row~$2$ and column~$1$.
+Using this minor alone in~\eqref{eq:rwportdecode} would give zero at~$(3,5)$, where the actual entry is one.
+Adding row~$3$ and column~$0$ gives an invertible minor of rank~two.
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[x=6.4mm,y=-5.4mm,
+  every node/.style={inner sep=0pt,text=ink,font=\small},
+  heading/.style={font=\small\sffamily\bfseries},
+  index/.style={font=\footnotesize,text=ink!80},
+  first/.style={draw=teal,line width=1.2pt},
+  extra/.style={draw=rust,line width=1.1pt}]
+  \node[heading] at (3,-1.65) {The first minor $C$};
+  \fill[ink!8] (0,0) rectangle (2,2) (2,2) rectangle (4,4)
+               (4,4) rectangle (5,5) (5,5) rectangle (6,6);
+  \fill[teal!16] (3,0) rectangle (5,2);
+  \fill[rust!13] (2,4) rectangle (4,5) (4,2) rectangle (5,4);
+  \draw[ink!30,thin] (0,0) grid[xstep=6.4mm,ystep=5.4mm] (6,6);
+  \draw[ink!75] (0,0) rectangle (6,6);
+  \foreach \i in {2,4,5}{
+    \draw[ink!75] (\i,0) -- (\i,6) (0,\i) -- (6,\i);
+  }
+  \foreach \i/\v in {0/0,1/1,2/3,3/2,4/5,5/4}{
+    \node[index] at (\i+.5,-.5) {$\v$};
+    \node[index] at (-.5,\i+.5) {$\v$};
+  }
+  \foreach \j/\partname in {1/P,3/Q,4.5/S,5.5/R}{
+    \node at (-1.35,\j) {$\partname$};
+  }
+  \foreach \row [count=\i from 0] in {
+    {{},{},1,0,1,0},
+    {{},{},0,1,0,1},
+    {1,0,{},{},\textcolor{rust}{?},0},
+    {0,1,{},{},\textcolor{rust}{?},0},
+    {1,0,\textcolor{rust}{?},\textcolor{rust}{?},{},0},
+    {0,1,0,0,0,{}}}{
+    \foreach \bit [count=\j from 0] in \row {
+      \node at (\j+.5,\i+.5) {$\bit$};
+    }
+  }
+  \draw[first] (3,0) rectangle (5,2);
+  \draw[-{Stealth[length=2.1mm]},ink!80,line width=.65pt]
+    (6.7,3) -- (11.4,3)
+    node[midway,above=4pt,index] {rows $2,3$}
+    node[midway,below=4pt,index] {columns $1,0,5$};
+  \node[heading] at (14.5,-1.65) {The rectangle $R_S$};
+  \begin{scope}[shift={(12.4,1)},x=8.96mm,y=-7.56mm]
+    \fill[teal!16] (0,0) rectangle (1,1);
+    \fill[rust!13] (2,0) rectangle (3,2);
+    \draw[ink!75] (0,0) rectangle (3,2)
+      (1,0) -- (1,2) (2,0) -- (2,2) (0,1) -- (3,1);
+    \foreach \i/\v in {0/1,1/0,2/5}{
+      \node[index] at (\i+.5,-.4) {$\v$};
+    }
+    \foreach \i/\v in {0/2,1/3}{
+      \node[index] at (-.36,\i+.5) {$\v$};
+    }
+    \foreach \i/\j/\v in {0/0/1,1/0/0,2/0/0,0/1/0,1/1/1,2/1/1}{
+      \node at (\i+.5,\j+.5) {$\v$};
+    }
+    \draw[extra] (0,0) rectangle (2,2);
+    \draw[first] (.06,.06) rectangle (.94,.94);
+  \end{scope}
+  \node[font=\footnotesize,text=teal] at (14.5,4.85)
+    {Keep row $2$ and column $1$.};
+  \node[font=\footnotesize,text=rust] at (14.5,5.75)
+    {Add row $3$ and column $0$.};
+\end{tikzpicture}
+\caption{The blank squares belong to single children.
+The first minor gives all entries between children except those marked with a question mark.
+The extended minor in~$R_S$ gives these entries and their transposes.}
+\label{fig:probes}
+\end{figure}
+
+\paragraph{What we record.}
+We use exactly~$6d$ positions, all in children meeting the first minor.
+We may repeat a vertex, so we can fill any spare positions when~$d>0$.
+We record which positions give the two ordered lists~$\alpha$ and~$\beta$.
+We also record which probes belong to the same child.
+To do so, we give the children in~$A\cup B$ distinct positive numbers, called \emph{roles}, and try all numberings.
+We also allow positive roles without probes.
+We use at most~$2b$ positive roles and assign each to a different child.
+Other children have role~zero.
+Our common table records~$d$, the number of roles, both lists of positions, the role at each position and all entries between probes in distinct children.
+We put zero in the remaining entries.
+
+For each child~$D$ meeting the first minor we can now read the part of~$R_D$ on the probe positions.
+Let~$r_D$ be its rank.
+Among all choices with maximum~$d$ we maximize~$\sum_D r_D$.
+Why does this work even though we are free to choose the first minor?
+Fix the first minor of a winning choice for a moment.
+For every~$D$ we have~$r_D\le\rk R_D$.
+The extension argument above shows that with this very first minor we can attain equality for all~$D$ at once.
+Repeating a row or column does not change a rank.
+Thus every winning choice attains all these equalities.
+
+Each vertex receives a record consisting of its parent word and its adjacencies to the probes, with a blank at every position in its own child.
+Within each child this record depends only on the port.
+We can therefore replace the port names in any supplied copy by these records.
+The blanks tell us whether the vertex belongs to~$A$ or~$B$ and, if so, which probes are in its child.
+For example, to read an entry between two children in~$A$, let the second vertex belong to~$D$.
+We take a full rank minor in the stored part of~$R_D$ and apply~\eqref{eq:rwportdecode}.
+All its columns lie outside the first child's vertex set, and all its rows lie outside~$D$.
+Hence we never have to read a blank.
+The other cases follow by symmetry or use the first minor.
+
+For fixed probes we choose the least resulting copy of each child and sort these copies.
+Our aim is to minimize the pair consisting of the common table and this sorted sequence, subject to the two maximizations above.
+From the pair we can recover a numbered copy of~$G[X]$ by joining the child copies in the given order, filling in the entries between them and keeping only the colors and parent words on the vertices.
+
+\paragraph{How to find the probes.}
+We first give the vertices a small number of temporary types such that the types of any two vertices in different children determine their adjacency.
+For this purpose we start with two empty lists and greedily add a row and a column whenever this keeps the minor invertible and the two lists in disjoint families of children.
+The lists may be shorter than~$d$, but~\eqref{eq:rwportdecode} still holds between any two distinct children missed by both lists, since otherwise we could extend the minor.
+
+Let~$T$ be the union of the children met by these greedy lists.
+For a vertex outside~$T$ we use its row towards~$T$ as its type.
+This gives at most~$2^b$ types and includes all bits towards the two lists.
+For a vertex in~$T$ we use its child and its row towards all the other children.
+There are at most~$2b$ such children and at most~$2^b$ rows for each.
+Thus we have at most~$(2b+1)2^b$ types altogether.
+They determine the entries between children directly if one vertex lies in~$T$, and by the formula otherwise.
+We build a table of the entries for all pairs of types that occur in distinct children by scanning the matrix.
+
+We try every~$d\le b$, every number of positive roles up to~$2b$, both lists of positions, and the role and temporary type at each position.
+We require that no role occurs in both lists and that each role used by a probe occurs in one of them.
+With~$6d$ positions this gives~$2^{O(b^2)}$ choices.
+The table of type pairs gives all entries of the common table.
+We discard a choice if a required entry is missing or the first minor is singular.
+We can now read all the ranks~$r_D$.
+
+\paragraph{Assigning the roles.}
+For each child we consider role~zero and each nonzero role for which it contains all the required types.
+Once we give the child a role, we know which positions in its vertex records are blank.
+The table of type pairs gives all the other bits towards the probes.
+We discard this option if any required bit is missing or if the records fail to agree on a port.
+For each remaining option we find the least copy of this child with these records.
+
+We have to use each nonzero role exactly once.
+We scan the children in any order and keep, for every subset of nonzero roles already used, the least sorted sequence of copies obtained so far.
+At the next child we may use role~zero or any unused role allowed for it, and we insert its copy in sorted order.
+Indeed, the options for the remaining children depend only on the subset of roles already used.
+Moreover, the lexicographic order of two sorted sequences of equal length is preserved when we insert the same further entries into both.
+This gives the least sequence using each nonzero role once in time~$2^{O(b)}(n+L)^{O(1)}$ for each choice.
+
+Every assignment found in this way can be realized.
+At each probe position we simply choose any vertex of the required type in the child with the given role.
+We may choose these vertices independently since repetitions are allowed and the types fix all entries between different children.
+Conversely, every actual choice of probes occurs in our search.
+
+We can now maximize first~$d$ and then~$\sum_D r_D$, and finally minimize the pair of the common table and the sorted sequence.
+We use a fixed order on the common tables for each~$b$.
+For example, we can compare the lists of their entries lexicographically.
+The ranks depend only on the common table.
+Thus every feasible assignment for a winning table gives us the full ranks we need for decoding.
+
+The temporary types occur nowhere in the pair we minimize.
+We have thus minimized over the actual probe choices and child copies, which are carried to one another by every isomorphism.
+The resulting numbered copy with parent words is invariant, and the total time is~$2^{O(b^2)}(n+L)^{O(1)}$.
+\end{proof}
+
+\paragraph{The order of a child.}
+Let~$q=\rho(X)$ in Lemma~\ref{lem:rwportminor}.
+For every child~$Y$ we can separate the columns belonging to its siblings from those outside~$X$, which gives
+\[
+  \rho(Y)\le \rk M[Y,X\setminus Y]+\rk M[Y,V\setminus X]
+           \le b+q.
+\]
+Thus when~$b,q=O(k)$, all child tables together have size at most~$\cost$, and we can compute the entire table for~$X$ within the same time bound by applying the lemma for every parent basis.
+
+\section{Separating tangles}\label{sec:hierarchy}
+
+We now turn to the question of how to divide our graph.
+We begin with a simple example.
+Take two disjoint cycles of length five and join them by an edge, as in Figure~\ref{fig:two-cycles}.
+A cut of rank at most one leaves at least four vertices of each cycle on the same side.
+Indeed, any partition of a 5-cycle into two and three vertices gives a cut matrix of rank two, as one easily checks by considering whether the two vertices are adjacent.
+We can therefore orient every cut of rank at most one towards the first cycle, or we may orient all these cuts towards the second cycle.
+The two orientations agree on many cuts, but they disagree on the cut given by the joining edge.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=ink,
+    atom/.style={circle,draw=ink,line width=.65pt,fill=white,inner sep=2pt}]
+  \foreach \i in {0,...,4}{
+    \coordinate (a\i) at ({1.14*cos(72*\i)},{1.14*sin(72*\i)});
+    \coordinate (b\i) at ({4.4-1.14*cos(72*\i)},{1.14*sin(72*\i)});
+  }
+  \fill[teal!8] (0,0) circle (1.36);
+  \fill[rust!8] (4.4,0) circle (1.36);
+  \foreach \p in {a,b}{\draw[ink,semithick] (\p0)--(\p1)--(\p2)--(\p3)--(\p4)--cycle;}
+  \draw[ink,semithick] (a0)--(b0);
+  \foreach \i in {0,...,4}{
+    \node[atom] at (a\i) {};
+    \node[atom] at (b\i) {};
+  }
+  \draw[ink,densely dashed] (2.2,-1.2)--(2.2,1.2);
+  \draw[teal,-{Stealth[length=2mm]},thick] (2.09,.52)--(1.19,.52);
+  \draw[rust,-{Stealth[length=2mm]},thick] (2.31,.52)--(3.21,.52);
+  \node at (0,0) {$A$};
+  \node at (4.4,0) {$B$};
+\end{tikzpicture}
+\caption{Two tangles of order two.
+On the indicated cut one tangle chooses the side containing~$A$, the other the side containing~$B$.
+In each orientation any three chosen sides have at least two vertices of the corresponding cycle in common.}
+\label{fig:two-cycles}
+\end{figure}
+
+We will use such disagreements to divide the graph into pieces.
+Once we have computed the table of a piece, we would like to treat the whole piece as a single vertex for the purpose of finding further cuts.
+In doing so we must be careful to keep all its different exterior neighborhoods.
+It is convenient, therefore, to keep the original graph and change only the sets we allow as sides of cuts.
+
+\subsection{Atoms and cuts}
+
+At any point in the recursion we have a partition~$\atoms$ of~$V$ into nonempty sets, which we call \emph{atoms}.
+We identify a set of atoms with the set of vertices it contains whenever this causes no confusion.
+More formally, for~$X\subseteq\atoms$ we put
+\[
+           \up X=\bigcup_{A\in X} A,\qquad
+           \lambda(X)=\rho(\up X).
+\]
+We say that~$\lambda(X)$ is the order of~$X$ and of the cut with sides~$X$ and~$\atoms\setminus X$.
+A contraction simply replaces several atoms by their union.
+It does not change any entry of the adjacency matrix.
+
+Let us recall the two inequalities for cut rank that we will use repeatedly.
+The function~$\rho$ is symmetric by transposition and submodular by the dimension formula.
+To see the latter, take the columns indexed by~$X$ in both blocks of the matrix~\mbox{$[I\ M]$}.
+Their span has dimension~$|X|+\rho(X)$, since the identity columns allow us to clear precisely the coordinates in~$X$.
+On taking two sets of columns, the sum of their spans is the span for the union, and their intersection contains the span for the intersection.
+This gives submodularity, as the cardinality terms cancel.
+The same properties hold for~$\lambda$.
+In particular, for all sets~$A,B\subseteq\atoms$ we have
+\begin{align}
+  \lambda(A\cap B)+\lambda(A\cup B)&\le\lambda(A)+\lambda(B),
+       \label{eq:sub}\\
+  \lambda(A\setminus B)+\lambda(B\setminus A)&\le
+       \lambda(A)+\lambda(B).\label{eq:posi}
+\end{align}
+Here the second inequality follows from the first by replacing~$B$ by its complement.
+It is often called \emph{posimodularity}.
+
+In a recursive call at most one atom is \emph{passive}.
+It stands for all vertices outside the piece we are currently considering.
+The other atoms are \emph{active}, and we already have their tables.
+Our task is to compute the table for the union of the active atoms.
+The passive atom is taken into account in every cut-rank computation.
+Initially the atoms are the individual vertices, all of them active.
+We shall make sure that every atom has order at most~$k$.
+As the active atoms together have at most one atom in their complement, their union also has order at most~$k$.
+
+\subsection{Which sets shall we contract?}\label{sec:tangles}
+
+The two cycles in our example suggest that, instead of trying to locate a highly connected part by its vertices, we may describe it by the sides of the cuts that point towards it.
+We use the following version of a tangle for a connectivity function, as in~\cite{rs,gs-tangle}.
+
+\begin{definition}
+A \emph{tangle of order~$p$}, where~$p\ge1$, chooses one of the two sides of each cut of order less than~$p$.
+We call the chosen side \emph{big} and the opposite side \emph{small}.
+No singleton is big and any three big sides have nonempty intersection, where repetitions are allowed.
+The empty choice is the tangle of order zero.
+\end{definition}
+
+We will often use the following simple consequence.
+A side of order less than~$p$ that is covered by two small sides must itself be small.
+Indeed, if it were big, it would have empty intersection with the two big sides opposite the covering sides.
+In particular, any subset of a small side is small as long as its order is less than~$p$.
+Restricting the choices to cuts of order less than~$p'$ gives a tangle of order~$p'$ for every~$p'\le p$.
+
+If there are only one or two active atoms, we return the given table or use the binary rule of Section~\ref{sec:states}.
+Suppose now that there are at least three.
+We look for the least integer~$j\in\{0,\ldots,k\}$ for which there are two distinct tangles of order~$j+1$.
+If there is no such integer, we call the current problem \emph{terminal}.
+We will deal with terminal problems in Sections~\ref{sec:suitable}--\ref{sec:metric}.
+
+Suppose that we have found~$j$.
+All tangles of order~$j+1$ agree on cuts of order less than~$j$.
+We say that a side \emph{distinguishes} two tangles if one of them chooses the side and the other its complement.
+Among the distinguishing sides that avoid the passive atom, we choose all those that are minimal under inclusion.
+There is at least one such side, as we can always take the side avoiding the passive atom.
+Every chosen side has order exactly~$j$, and both sides of its cut contain at least two atoms, since each is big in some tangle.
+
+The advantage of taking the minimal sides is that we can process all of them at the same time.
+We recall the argument from~\cite{gs-tangle,hex}, as the way in which minimality is used will also be important when we move cuts across a contracted atom.
+
+\begin{lemma}\label{lem:disjoint}
+The chosen sides are pairwise disjoint.
+\end{lemma}
+\begin{proof}
+Suppose that two distinct chosen sides~$E$ and~$F$ meet.
+Neither contains the other.
+We distinguish two cases according to how the tangles orient the two cuts.
+
+Suppose first that some tangle takes~$E$ big and~$F$ small, and another takes~$F$ big and~$E$ small.
+If the order of~$E\setminus F$ were at most~$j$, then this difference would be big in the first tangle, as otherwise it and~$F$ would cover~$E$ by two small sides.
+It would be small in the second tangle, since it is contained in~$E$.
+This contradicts the minimality of~$E$.
+By symmetry, both differences have order greater than~$j$, contrary to~\eqref{eq:posi}.
+
+Otherwise, since each of the two sides distinguishes tangles, some tangle takes both sides big and another takes both small.
+Each of~$E\cap F$ and~$E\cup F$ would then distinguish these tangles if its order were at most~$j$.
+Hence the intersection has order greater than~$j$ by minimality, and the union has order at least~$j$ by agreement on all cuts of lower order.
+This contradicts~\eqref{eq:sub}.
+\end{proof}
+
+We first solve a problem inside each chosen side~$E$, contracting its complement to one passive atom.
+We then solve one further problem, which we call the \emph{central problem}.
+Here we replace every chosen side by a single active atom with the table we have just computed.
+If we had a passive atom before, it stays passive.
+All new atoms have order~$j\le k$.
+
+To see that the recursion has linear size, give a problem with~$s$ active atoms the value~$s-1$.
+Replacing a side~$E$ by one atom lowers this value by~$|E|-1$, which is precisely the value of the problem inside~$E$.
+All the new values are positive, since no chosen side contains all the active atoms.
+They add up to the old value, and every nonterminal step creates at least two subproblems.
+This proves the claimed bound on the number of calls.
+
+\subsection{Rounding a cut}\label{sec:rounding}
+
+We shall often find a cut in a rank decomposition of the original graph.
+Of course, this cut may divide an atom that we have already contracted.
+We show that we can put the whole atom on one side, without increasing the cut rank.
+For active atoms we gain a little more.
+Whenever we have to move vertices, we save at least one unit of rank.
+Thus a cut of small rank can divide only a few active atoms.
+
+\begin{lemma}\label{lem:round}
+The following hold in every recursive call.
+\begin{enumerate}
+\item A cut of~$G$ of rank~$q$ divides at most~$q$ active atoms.
+We can move vertices to make the cut respect all atoms without increasing its rank.
+We can also do this just for a specified family of active atoms, keeping every vertex outside them on its original side.
+\item Given~$s\ge 6k$ active atoms, there is a cut of~$\atoms$ of order at most~$k$ with at least~$s/6$ of the specified atoms on each side.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+It is useful to remember how a current atom arose.
+Whenever we merged several atoms, we make the new atom their parent.
+This gives a forest with the current atoms at its roots.
+In the central problem we record only the merge of the atoms in~$E$.
+The contractions made while computing the table inside~$E$ belong to a different recursive call.
+An active atom has only active descendants, since the passive atom can only become part of a new passive atom.
+
+Consider an active merge of order~$j$ and divide its children into two nonempty groups.
+One group must have order greater than~$j$.
+Indeed, otherwise a tangle choosing~$E$ big must choose at least one of the groups big.
+A tangle choosing~$E$ small chooses both groups small.
+Thus a proper subset of~$E$ would already distinguish the two tangles.
+At the passive merge of the complement of~$E$ the same argument shows that one group has order at least~$j$, since two groups of lower order would give disagreement below~$j$.
+
+We now work from the leaves of the forest towards its roots.
+Suppose that the current cut divides a merged set~$H$.
+Its two parts are unions of whole children, as these have already been dealt with.
+By the preceding paragraph we can choose a side~$S$ of the cut with~$\rho(S\cap H)\ge\rho(H)$, with strict inequality at an active merge.
+Moving all of~$H$ to that side gives
+\[
+           \rho(S\cup H)
+           \ \le\ \rho(S)+\rho(H)-\rho(S\cap H)
+           \ \le\ \rho(S).
+\]
+Each active atom divided by the original cut requires at least one strict decrease in its own tree.
+The trees are disjoint, so there are at most~$q$ such atoms.
+If we only want to round a specified family of active atoms, we process just their trees.
+This proves~\textup{(i)}.
+
+For~\textup{(ii)}, mark one original leaf in each of the~$s$ atoms.
+Some edge of the rank decomposition has at least~$s/3$ marks on either side.
+To see this, walk towards a branch containing more than half the marks as long as there is one.
+We stop at an inner node, and the largest of the at most three incident branches contains between a third and a half of the marks.
+Now round the cut given by the edge leading to this branch.
+An active merge can move at most one mark, and a passive merge moves none.
+As the initial rank is at most~$k$, each side still has at least~\mbox{$s/3-k\ge s/6$} marks after rounding.
+\end{proof}
+
+\subsection{The searches we use}\label{sec:search}
+
+We collect the algorithmic facts we shall need.
+It may seem costly to find a tangle, since the number of cuts even of order one can be exponential.
+Fortunately, a short list of witnesses suffices to tell us which side of a cut is big.
+To count cuts we use a different idea.
+We work up a tree on the atoms, keeping only a basis for the rows and columns that can still affect the answer.
+A \emph{branch tree} on~$\atoms$ is defined just like a rank decomposition, with the atoms as leaves and orders measured by~$\lambda$.
+
+\begin{lemma}\label{lem:queries}
+Given a branch tree of width~$O(k)$ on the atoms, we can carry out the following operations in time~$\cost$.
+\begin{enumerate}
+\item For a given order~$p\le k+1$, list all tangles of that order.
+For each tangle we obtain at most~$4^p$ sets of at most~$p$ atoms each, called \emph{witnesses}.
+A side of order less than~$p$ is big if and only if it contains a witness.
+\item Count simultaneous choices of a fixed number of sides, each of order at most a given bound~$O(k)$.
+For every atom we may prescribe the allowed patterns of membership in the sides.
+We may keep track of a fixed number of sums of nonnegative integer weights, bounded by~$2^{O(k)}n^{O(1)}$.
+We may also maximize a sum of rational weights, breaking ties by a fixed number of further such sums.
+Here a weight may depend on the atom and its membership pattern, and rational weights may have bit length polynomial in~$n+2^{O(k^2)}$.
+\item For feasibility, optimization and listing we may in addition require that a side be big or small for a specified tangle.
+We allow a fixed number of such requirements, each on a cut of order below that of the tangle.
+For listing all solutions, or just the optimal ones, the time bound applies per output, including the time to start and to finish.
+\end{enumerate}
+\end{lemma}
+
+We prove the lemma in Appendix~\ref{sec:queries}.
+Let us explain here how we use it to find the minimal sides of Lemma~\ref{lem:disjoint}.
+For each ordered pair of distinct tangles of order~$j+1$, try every pair of witnesses~$W,W'$ from their respective lists.
+We seek a side of minimum order containing~$W$, disjoint from~$W'$ and avoiding the passive atom.
+We skip infeasible pairs and discard every optimum of order different from~$j$.
+This last condition is important, as a choice of witnesses may force us to separate more than the two tangles.
+
+Among the minimum sides satisfying these constraints there is a least one under inclusion, since they are closed under intersection by~\eqref{eq:sub}.
+We find it by minimizing cardinality at the optimum.
+Every side we obtain distinguishes the tangles.
+Conversely, if~$E$ is a minimal distinguishing side, choose opposing witnesses in~$E$ and its complement.
+For this pair the minimum order is~$j$, and the least minimizer is contained in~$E$, so it equals~$E$.
+It remains to remove duplicates and strict supersets.
+This fits the time bound since there are only linearly many tangles of any given order by Lemma~\ref{lem:number}.
+
+There is one point left to justify.
+The tree in Lemma~\ref{lem:queries} must have the current atoms as leaves, whereas the tree we started with has the original vertices as leaves.
+We obtain the required tree in the next section, using only the contractions already made.
+
+\section{Keeping the cut rank small}\label{sec:refinement}
+
+Let us come back to the matching in Figure~\ref{fig:matching}.
+What goes wrong in this example is that we have lost sight of the vertices that we have put aside.
+We shall now show how to use these very vertices to find a good division of the remaining piece.
+Only a few of them will be needed.
+We first explain the construction for a single piece and then show how to use it for several different sequences of cuts.
+
+\subsection{Minimum cuts with prescribed markers}
+
+Let~$Y$ be a set of active atoms and let~$H=\up Y$.
+In Section~\ref{sec:states} we used the rows of the cut matrix on the side of~$H$ to name the ports.
+For the moment, let us look at the same cut from the other side.
+If the order of~$Y$ is~$b$, we can choose~$b$ vertices outside~$H$ whose neighborhoods in~$H$ span all the neighborhoods from that side.
+We would like to divide these vertices as evenly as possible, and then to divide~$Y$ at as little cost as possible.
+We shall call a subset~$T$ of~$Y$ a \emph{test}.
+Applying this test to~$S\subseteq Y$ means taking the two parts~$S\cap T$ and~$S\setminus T$ and omitting empty parts.
+
+The next lemma is the main reason why we can use this idea in a canonization algorithm.
+At least one of the tests does what we want on~$Y$.
+Moreover, \emph{every} test is harmless on \emph{every} subset of~$Y$.
+This allows us to use all the tests and thus to avoid making an arbitrary choice.
+
+\begin{lemma}\label{lem:repair}
+Let~$Y$ be a set of active atoms of order~$b>3k$.
+We can find an equivariant family~$\mathcal T$ of tests on~$Y$ in time~$2^{O(b^2)}n^{O(1)}$ with the following properties.
+\begin{enumerate}
+\item For every~$T\in\mathcal T$ and every~$S\subseteq Y$,
+\begin{equation}\label{eq:clip}
+       \max\{\lambda(S\cap T),\lambda(S\setminus T)\}\le\lambda(S).
+\end{equation}
+\item For some~$T\in\mathcal T$ the two parts of~$Y$ have order at most~$\lfloor 2b/3\rfloor+k<b$.
+\end{enumerate}
+Furthermore, each ordered basis of the ports of~$H$ gives an order of the tests that is preserved when we transport the basis.
+\end{lemma}
+
+\begin{proof}
+Choose an ordered basis among the distinct rows of~\mbox{$M[V\setminus H,H]$}.
+We introduce one new vertex for each basis row and join it to the vertices of~$H$ as specified by that row.
+We call the new vertices \emph{markers} and write~$J$ for their set.
+We keep the graph induced by~$H$ and allow any simple graph on~$J$.
+In this auxiliary graph we use the atoms of~$Y$ and the singleton markers as atoms, and write~$\gamma$ for the resulting cut-rank function.
+For every set~$S\subseteq Y$ we have
+\begin{equation}\label{eq:orders}
+                         \gamma(S)=\lambda(S).
+\end{equation}
+Indeed, when restricted to the vertices of~$\up S$, the rows of the markers still span the same space as all the exterior rows.
+The edges among the markers have no influence on this equality.
+
+Fix a subset~$A\subseteq J$.
+Among all sets~$C$ with~$C\cap J=A$ take one of minimum order~$\gamma(C)$, and among these take the least one under inclusion.
+As the intersection of two minimizers is again a minimizer, this determines~$C$ uniquely.
+Our test is~$T=C\cap Y$.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=ink,
+    guide/.style={draw=rust,line width=.9pt,densely dashed},
+    marker/.style={circle,draw=ink,line width=.65pt,inner sep=2.1pt}]
+\foreach \j/\title in {0/C,1/{C\cup S},2/{C\setminus S}}{
+ \begin{scope}[xshift=\j*4.85cm]
+   \fill[teal!20] (0,0) rectangle (1.95,2.1);
+   \ifcase\j
+     \draw[teal,thick] (1.95,0)--(1.95,2.1);
+   \or
+     \fill[teal!20] (1.94,.37) rectangle (2.92,1.34);
+     \draw[teal,thick] (1.95,0)--(1.95,.37)--(2.92,.37)
+       --(2.92,1.34)--(1.95,1.34)--(1.95,2.1);
+   \or
+     \fill[white] (.98,.37) rectangle (1.96,1.34);
+     \draw[teal,thick] (1.95,0)--(1.95,.37)--(.98,.37)
+       --(.98,1.34)--(1.95,1.34)--(1.95,2.1);
+   \fi
+   \draw[ink,semithick] (0,0) rectangle (3.9,2.1);
+   \draw[guide] (.98,.37) rectangle (2.92,1.34);
+   \node[text=rust,fill=white,inner sep=1.5pt] at (1.95,.86) {$S$};
+   \foreach \x in {.45,1.47} \node[marker,fill=teal] at (\x,1.75) {};
+   \foreach \x in {2.43,3.45} \node[marker,fill=white] at (\x,1.75) {};
+   \node at (1.95,-.37) {$\title$};
+ \end{scope}
+}
+\end{tikzpicture}
+\caption{The circles are the markers.
+The dashed set~$S$ contains no marker, so adding it to the shaded side or removing it leaves all markers on their prescribed sides.
+Neither change can lower the order of a minimum cut.}
+\label{fig:markers}
+\end{figure}
+
+To prove~\textup{(i)}, observe that changing the side of any vertices in~$\up S$ does not change the choice of sides for the markers.
+In particular, both~$C\cup S$ and~$C\setminus S$ satisfy the same prescription as~$C$, as shown in Figure~\ref{fig:markers}.
+By minimality and by~\eqref{eq:sub} and~\eqref{eq:posi} applied to~$\gamma$, we get
+\begin{align*}
+ \gamma(S\cap C)
+    &\le \gamma(S)+\gamma(C)-\gamma(C\cup S) \le \gamma(S),\\
+ \gamma(S\setminus C)
+    &\le \gamma(S)+\gamma(C)-\gamma(C\setminus S) \le \gamma(S).
+\end{align*}
+All sets on the left contain only atoms from~$Y$.
+Hence \eqref{eq:orders} gives~\eqref{eq:clip}.
+
+We take all ordered bases, all graphs on the markers and all choices of~$A$.
+To see why this gives~\textup{(ii)}, let us now choose actual vertices realizing one of the bases and give the markers the edges between these vertices.
+Our auxiliary graph is then an induced subgraph of~$G$.
+Mark the~$b$ chosen vertices in a rank decomposition of width~$k$.
+As in the proof of Lemma~\ref{lem:round}, some edge separates them into two sets of size at least~$b/3$ each.
+Round this cut only on the atoms of~$Y$, so the marked vertices stay where they are, and restrict it to the auxiliary graph.
+Its order is still at most~$k$.
+For the corresponding choice of~$A$ we thus have
+\[
+  \gamma(C)\le k,\qquad
+  \gamma(A)\ge |A|\ge b/3,\qquad
+  \gamma(J\setminus A)\ge |J\setminus A|\ge b/3.
+\]
+The lower bounds hold because the marker rows are independent already on~$H$.
+Since the complement of~$Y\cup C$ consists of the markers in~$J\setminus A$, submodularity gives
+\[
+ \lambda(Y\cap C)
+ \le \gamma(Y)+\gamma(C)-\gamma(J\setminus A)
+ \le b+k-b/3.
+\]
+The same calculation with the complement of~$C$ in place of~$C$ gives the bound on~$\lambda(Y\setminus C)$.
+In particular both parts are nonempty.
+
+There are at most~$2^b$ distinct exterior rows, so we consider at most~$2^{b^2}$ ordered bases.
+There are~$2^{\binom b2}$ graphs on the markers and~$2^b$ choices for~$A$.
+For each of these choices we minimize a submodular function and break ties by minimum cardinality, as explained in Appendix~\ref{sec:sfm}.
+This takes polynomial time per choice.
+
+Finally, let us fix an ordered basis of the ports of~$H$.
+An exterior row is now specified by its bits on the basis ports.
+Indeed, each exterior vertex defines a linear functional on the port space, and the values on a basis determine the functional.
+Thus we can order all the choices lexicographically by their basis words, the marker adjacency matrix and the indicator of~$A$.
+We list a repeated test only at its first occurrence.
+This ordering uses no representatives of equal exterior rows.
+\end{proof}
+
+\paragraph{A tree for the cut queries.}
+We can now supply the tree promised at the end of Section~\ref{sec:search}.
+We put the passive atom, if present, on one side of the root and all active atoms on the other.
+Whenever a set of at least two active atoms has order at most~$3k$, we split off any one of its atoms.
+The remaining set has order at most~$4k$ by~\eqref{eq:posi}.
+At order above~$3k$ we use any one of the tests from Lemma~\ref{lem:repair} that lowers both orders.
+We can find one simply by trying them all.
+In this way we obtain a tree of width at most~$4k$, after suppressing a root of degree two.
+Here arbitrary choices are allowed since the tree is used only to answer queries.
+In particular, we did not have to find the tangles on the current atoms in order to construct this tree.
+
+\paragraph{Using the same cuts for canonization.}
+For canonization we proceed a little differently.
+We partition~$Y$ according to membership in \emph{all} the tests of Lemma~\ref{lem:repair}.
+Thus two atoms belong to the same part if and only if no test separates them.
+To see that the order of every part is at most~$\lfloor 2b/3\rfloor+k$, imagine applying the test of~\textup{(ii)} first.
+By~\textup{(i)}, none of the other tests can increase the order of a part.
+We repeat this operation on any part of order above~$3k$ and denote the final partition by~$\mathcal R(Y)$.
+If~$\lambda(Y)\le3k$, we put~\mbox{$\mathcal R(Y)=\{Y\}$}.
+
+There is one further observation that will be useful.
+Suppose we would like to apply the partition found on~$Y$ to a smaller set~$S\subseteq Y$.
+The resulting partition of~$S$ consists of the nonempty intersections of~$S$ with the parts, and is called the \emph{trace} on~$S$.
+At each step we can use the marker tests on the current subset in any order, since~\eqref{eq:clip} applies to every subset.
+Thus all orders in the construction of the trace are at most~$\lambda(S)$.
+
+For clarity, let us also describe the work involved in putting the tables together.
+At a single marker step on~$Y$ we try all orders of the tests given by bases of the ports of~$\up Y$, even when taking the trace on a smaller set.
+For any one order we have a sequence of binary splits.
+We omit empty parts, skip tests that do not split the current part, and use the binary rule of Section~\ref{sec:states}.
+All orders lead to the same parts, so we need their tables only once.
+If the starting order is~$O(k)$, this costs~$\cost$ at each marker step.
+Since each actual step divides a nonempty set into at least two parts, the tree of marker steps has fewer than~$2n$ nodes.
+In particular the entire operation, also on a trace, costs~$\cost$ given the tables of its final parts.
+
+\subsection{One partition for several orders of the tests}\label{sec:sweep}
+
+We return to the examples of the proof sketch.
+Suppose that our ordinary tests have small order, but that different orders of applying them may require different marker cuts.
+We would like to make just one collection of recursive calls, independently of the order in which the tests were made.
+
+To see why this needs an argument, consider again the four independent edges~$a_i b_i$ of Figure~\ref{fig:matching}, with~$k=1$ and the vertices as atoms.
+Compare the two tests
+\[
+           A=\{a_1,a_2,a_3,a_4\},\qquad
+           B=\{a_1,b_1,a_2,b_2\}.
+\]
+After applying~$A$ first, both sides have order four.
+The marker operation separates every vertex on each side.
+Indeed, the four marker rows are unit vectors, and with no edges among markers the unique minimum cut of rank zero places each vertex together with its matching marker.
+All marker assignments are tried.
+If we start with~$B$, on the other hand, the first two parts have order zero.
+Applying~$A$ to these two parts gives four pairs of order two, so we never introduce markers.
+The two outcomes are shown in Figure~\ref{fig:orders}.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=ink,
+    group/.style={rounded corners=3pt,draw=teal,fill=pale,line width=.65pt},
+    arr/.style={-{Stealth[length=2mm]},draw=ink,line width=.65pt},
+    head/.style={font=\small\sffamily\bfseries}]
+  \node[head] at (0,1.92) {After the first test};
+  \node[head] at (7.5,1.92) {At the end};
+  \foreach \h/\first/\second in {0/A/B,-2.36/B/A}{
+    \begin{scope}[yshift=\h cm]
+    \node[anchor=east] at (-2.17,.73) {Test~$\first$};
+    \ifdim\h pt=0pt
+      \foreach \y in {.34,1.12}{
+        \draw[group] (-1.84,\y-.31) rectangle (1.84,\y+.31);
+        \foreach \x in {6.15,7.05,7.95,8.85}
+          \draw[group] (\x-.37,\y-.31) rectangle (\x+.37,\y+.31);
+      }
+      \draw[arr] (2.1,.73)--(5.4,.73)
+         node[midway,above=2pt] {Use markers}
+         node[midway,below=2pt] {then test~$\second$};
+    \else
+      \foreach \x in {-.9,.9}{
+        \draw[group] (\x-.82,.03) rectangle (\x+.82,1.43);
+        \foreach \y in {.34,1.12}
+          \draw[group] (\x+7.5-.82,\y-.31) rectangle (\x+7.5+.82,\y+.31);
+      }
+      \draw[arr] (2.1,.73)--(5.4,.73)
+          node[midway,above=2pt] {Test~$\second$};
+    \fi
+    \foreach \x/\i in {-1.35/1,-.45/2,.45/3,1.35/4}
+      \foreach \y/\letter in {1.12/a,.34/b}
+        \foreach \offset in {0,7.5}
+          \node at (\x+\offset,\y) {$\letter_{\i}$};
+    \end{scope}
+  }
+\end{tikzpicture}
+\caption{Each box is one part of the matching from Figure~\ref{fig:matching}.
+If we start with~$A$, the two parts have order four, so we use markers straight away.
+If we start with~$B$, no order exceeds two.
+To pass from the four pairs at the bottom right to the eight singletons above them, it suffices to apply the marker cuts to the pairs.}
+\label{fig:orders}
+\end{minipage}
+\end{center}
+
+In this example we can simply use the finer partition.
+In general neither partition need refine the other.
+We show that we can always use their common refinement, and that we can do the same for any family of orders that we can afford to list.
+
+\begin{lemma}\label{lem:sweep}
+Let~$X$ be a set of active atoms of order at most~$3k$.
+Suppose that we are given tests on~$X$ of order~$O(k)$, at least one of which divides~$X$ into two nonempty parts.
+Suppose further that in time~$\cost$ we can list a nonempty equivariant family of linear orders of these tests.
+
+Then in time~$\cost$ we can find a single equivariant proper partition of~$X$ that refines every test and whose parts have order at most~$3k$.
+Given the tables of its parts we can compute the table of~$X$ within the same time bound.
+\end{lemma}
+
+\begin{proof}
+For each listed order~$\sigma$ we construct a partition tree~$T_\sigma$ rooted at~$X$.
+We take the tests in order~$\sigma$.
+For each test~$A$, we divide every current part~$Y$ into the nonempty sets among~$Y\cap A$ and~$Y\setminus A$.
+Their orders are at most~$3k+\lambda(A)$ by~\eqref{eq:sub} and~\eqref{eq:posi}.
+Before going on to the next test we apply the marker refinement~$\mathcal R$ to each new part.
+Hence every part again has order at most~$3k$.
+We keep the marker steps in our tree, so that we can later apply them on subsets.
+At the end, every leaf of~$T_\sigma$ lies entirely on one side of each original test.
+
+Take the common refinement of the leaf partitions of all the trees.
+In other words, two atoms are in the same part if they lie in the same leaf in every tree.
+Clearly this is a proper equivariant partition.
+We still have to bound the orders of its parts and to show how to compute the table of~$X$.
+
+To this end, start with any of the trees, and then apply the others in any order.
+When applying the next tree to a current part~$D$, intersect each of its nodes with~$D$, omitting empty sets and suppressing nodes with only one child.
+As all original tests were made in the first tree, no such test in any later tree can divide~$D$, or any subset of~$D$, any further.
+The only steps left are traces of marker steps.
+Hence from the end of the first tree onwards the order of every set we encounter is at most~$3k$.
+We arrive at exactly the claimed common refinement.
+
+At first sight we seem to have introduced yet another ordering problem, since we have to decide in which order to use the trees.
+Here it suffices to choose the first one.
+Once~$\sigma$ is fixed, we number the tests in that order.
+Every other listed order is now a permutation of this list of numbers, and we take these permutations in lexicographic order.
+We try every listed order as the first one.
+The resulting family of sequences of trees is therefore equivariant.
+
+For each sequence we work backwards from the tables of the common parts, using the binary rule and the procedure for marker steps on subsets.
+We then take the least result for each basis of~$\up X$.
+If there are~$r$ listed orders, we use only~$r$ sequences of~$r$ trees each.
+For each of these trees we take traces on at most~$n$ current parts.
+All this costs~$\cost$, since the length of the list is bounded by the time to write it.
+Most importantly, the tables of the common parts are computed only once.
+\end{proof}
+
+\paragraph{The case of few atoms.}
+Here is a first application, which will save us several small cases later on.
+If a nonempty piece has order~$O(k)$, we may always apply~$\mathcal R$ first to bring its order down to~$3k$.
+When the piece has fewer than~$6k$ atoms, use the singleton atoms as tests and try all their orders.
+There are fewer than~$(6k)!$ such orders, and every atom has order at most~$k$.
+By Lemma~\ref{lem:sweep} the final parts are the individual atoms, whose tables we already have.
+For one atom there is nothing to do.
+This gives a direct procedure for all pieces with fewer than~$6k$ atoms, regardless of the tangle.
+
+\section{Dividing a suitable set}\label{sec:suitable}
+
+We now come to a terminal problem of Section~\ref{sec:hierarchy}.
+Let~$p$ be the largest integer at most~$k+1$ for which a tangle of order~$p$ exists, allowing~$p=0$.
+There is just one such tangle, and at every smaller order the unique tangle is its restriction.
+In the rest of the proof, small and big will always refer to this tangle, unless stated otherwise.
+
+We now seek a proper subset of the current piece.
+It should contain a fair proportion of the atoms of the piece and have cut rank at most that of the piece itself.
+The latter condition is quite restrictive.
+For example, the whole vertex set of a connected graph has cut rank zero, whereas every proper nonempty subset has positive cut rank.
+We first specify a collection of sets for which we can meet both requirements.
+We follow the idea of suitable sets in~\cite[Section~6.1]{hex}.
+
+Call a set~$X\subseteq\atoms$ \emph{weak} if it is contained in a small side.
+We call~$X$ \emph{suitable} if it is weak or if its complement in~$\atoms$ cannot be covered by two small sides.
+The useful point about the definition is that every subset of a suitable set is again suitable.
+Indeed, a subset of a weak set is weak, and in the second case the complement only grows when we pass to a subset.
+For~$p=0$ there are no small sides and every set is suitable.
+
+\subsection{A balanced subset}
+
+To find a fairly large subset, let us give equal weight to all atoms of~$X$ and weight zero to the remaining atoms.
+If a family of cuts contains no balanced cut, we can orient each of its cuts towards the side with almost all the weight.
+For low-order cuts this gives us a tangle, and we already know which tangle it must be.
+This will give us the following lemma.
+
+\begin{lemma}\label{lem:suitable}
+Let~$X$ be a suitable set of at least~$6k$ active atoms.
+There exists a subset~$Z\subseteq X$ such that
+\[
+           |X|/6\le |Z|\le 5|X|/6
+           \qquad\text{and}\qquad
+           \lambda(Z)\le\lambda(X).
+\]
+\end{lemma}
+
+\begin{proof}
+Let~$\mu$ be the uniform probability measure on~$X$, extended by zero to the remaining atoms, and put~$q=\lambda(X)$.
+Suppose that no cut of order at most~$t$ has mass at least~$1/3$ on each side.
+Choosing the side of mass greater than~$2/3$ for every such cut then gives a tangle of order~$t+1$.
+Indeed, no singleton can be chosen, and the complements of any three chosen sides have total mass less than one.
+
+Suppose first that~$X$ is weak.
+Among the small sides containing~$X$ take one of minimum order, say~$u$.
+We have~$u\le q$, since otherwise~$X$ itself would be a small side of order less than~$u$.
+There must be a cut of order at most~$u$ with both masses at least~$1/3$.
+Otherwise the tangle of order~$u+1$ just constructed would choose our small side containing~$X$ as big, contradicting uniqueness.
+Let~$Y$ be the small side of such a balanced cut.
+If we had~$\lambda(X\cap Y)>q$, then by~\eqref{eq:sub},
+\[
+           \lambda(X\cup Y)<\lambda(Y)\le u.
+\]
+But~$X\cup Y$ is covered by two small sides and would hence be a small side containing~$X$, contrary to the choice of~$u$.
+We may therefore take~$Z=X\cap Y$.
+
+Suppose next that~$X$ is suitable and not weak.
+If~$p\le k$, the same mass argument gives a cut of order at most~$p$ with both masses at least~$1/3$, as there is no tangle of order~$p+1$.
+If~$p=k+1$, Lemma~\ref{lem:round} gives a cut of order at most~$k$ with both masses at least~$1/6$.
+
+Write~$Y$ and~$\overline Y$ for the two sides.
+If the intersections of~$X$ with both sides had order greater than~$q$, then both~\mbox{$X\cup Y$} and~\mbox{$X\cup\overline Y$} would have order less than~$\lambda(Y)\le p$.
+They would both be big since neither can be a small side containing~$X$.
+Their intersection is~$X$, so the two opposite small sides would cover the complement of~$X$.
+This contradicts suitability.
+Hence one of the two intersections has the required order, and we take it for~$Z$.
+\end{proof}
+
+\subsection{Using the space spanned by the ports}\label{sec:hyper}
+
+We know now that there is a good subset.
+We cannot simply take the first one we find, since on an isomorphic graph we might find a quite different one.
+Nor do we want to try all subsets of the given size and order.
+To decide which subsets to use, let us ask whether their ports already span the whole port space of~$\up X$.
+
+We may assume that~$|X|\ge6k$ and that~$q=\lambda(X)\le3k$.
+Otherwise we use the procedure for few atoms or the marker refinement of Section~\ref{sec:refinement}.
+Let~$\mu$ again give equal mass to the atoms of~$X$, with total mass one.
+
+\paragraph{Looking in a hyperplane.}
+Any proper subspace of the port space is contained in a hyperplane, that is, a subspace of codimension one.
+For each such hyperplane~$H$, let~$X_H$ consist of all atoms of~$X$ for which the port of every vertex lies in~$H$.
+This is a proper subset, as all ports together span the space.
+We would like to take a large subset of~$X_H$ of small order.
+For this purpose we give a reward for mass and charge for order.
+Among all sets~$Y\subseteq X_H$ we maximize
+\begin{equation}\label{eq:hyperplane}
+                   128(q+1)\mu(Y)-\lambda(Y).
+\end{equation}
+We choose~$128$ so that even~$\binom72$ sets of mass~$1/128$ together have mass less than~$1/6$.
+We shall apply this estimate to pairwise intersections.
+
+There is a unique largest maximizer~$A_H$.
+Indeed, the objective is supermodular, so the union of any two maximizers is again a maximizer.
+We can compute~$A_H$ by minimizing the negative of the objective after multiplication by~$|X|$, breaking ties by greatest cardinality.
+This is the elementary submodular minimization of Appendix~\ref{sec:sfm}.
+Comparing with the empty set gives~$\lambda(A_H)\le128(q+1)$.
+
+If at least one of the sets~$A_H$ is nonempty, we take them as our tests.
+How do we order them?
+Over~$\F$ each hyperplane is the kernel of a unique nonzero linear functional.
+Thus a basis gives each hyperplane a distinct binary word of length~$q$.
+We order the words lexicographically, skipping repeated tests, and try every basis among the ports.
+This gives at most~$2^{q^2}$ orders of at most~$2^q-1$ tests.
+Lemma~\ref{lem:sweep} gives the required proper partition and a way to compute the table from the tables of its parts.
+
+\paragraph{When every hyperplane gives the empty set.}
+What have we gained if the preceding search finds nothing?
+In this case every subset~$Y$ of~$X$ with
+\[
+           \mu(Y)\ge 1/128 \qquad\text{and}\qquad \lambda(Y)\le q
+\]
+has ports spanning the whole port space of~$\up X$.
+Otherwise~$Y$ would give a positive value in~\eqref{eq:hyperplane} for some hyperplane.
+This also holds in dimension zero.
+Looking only at the columns outside~$\up X$ now gives rank~$q$ already, so every such~$Y$ has order exactly~$q$.
+In particular, every subset of~$X$ of order less than~$q$ has mass less than~$1/128$.
+
+Take the family~$\mathcal F$ of all proper subsets of~$X$ that have order at most~$q$ and are as large as possible subject to these conditions.
+By Lemma~\ref{lem:suitable} their common mass is at least~$1/6$, so each has order exactly~$q$.
+
+Suppose first that every two distinct members cover~$X$.
+Their complements in~$X$ are pairwise disjoint.
+We use these complements as parts and, if anything is left, take it as one more part.
+This includes the case where there is only one member of~$\mathcal F$.
+
+To see why this gives a split with bounded unions, observe that every intersection of a nonempty subfamily has order at most~$q$.
+Indeed, when we intersect a running intersection with a further member of~$\mathcal F$, their union is~$X$.
+As~$X$ and the new member both have order~$q$, the order of the running intersection cannot go up by~\eqref{eq:sub}.
+Now divide the parts into two nonempty groups.
+The group containing the remainder, or either group if there is no remainder, is an intersection of members of~$\mathcal F$.
+We simply intersect the members whose complements are in the other group.
+Hence the rank between the two groups is at most~$q$, and we can use Lemma~\ref{lem:rwportminor}.
+
+Finally, suppose that two members have proper union.
+For any such pair the union must have order greater than~$q$, as it is strictly larger than either member.
+Hence their intersection has order less than~$q$ by~\eqref{eq:sub}, and so has mass less than~$1/128$.
+Pairs covering~$X$ have even smaller intersection mass, since all the members have the same size.
+This leaves us with at most six members.
+Indeed, the union of any seven would have mass at least
+\[
+                7\cdot\frac16-\binom72\frac1{128}
+                 =1+\frac1{384},
+\]
+by subtracting all pairwise intersections.
+We can now use the members themselves as tests and try all their orders in Lemma~\ref{lem:sweep}.
+
+In the first case we have at most~$|X|$ members, and in the second at most six.
+Thus in both cases we can list the family within our time bound by Lemma~\ref{lem:queries}.
+We allow only subsets of~$X$ and use a cardinality counter with upper bound~$|X|-1$ to exclude~$X$ itself.
+
+\paragraph{Finishing the recursion.}
+We have obtained a single proper partition in each case.
+In a split with bounded unions the exterior order of a child is at most~$2q$, since the columns outside~$\up X$ contribute at most another~$q$.
+We apply the marker refinement if needed and proceed recursively on the parts.
+All of them are suitable.
+The recursive partition tree has fewer than~$2n$ nodes, and at each node the work apart from the recursive calls takes time~$\cost$.
+In particular, we have proved that we can compute the table of any suitable set of active atoms of order~$O(k)$ in time~$\cost$.
+
+\section{Entering the suitable-set recursion}\label{sec:initial}
+
+Let us come back to a terminal call, and let~$X$ be the set of all active atoms.
+Recall that~$\lambda(X)\le k$.
+We can apply Section~\ref{sec:suitable} as soon as~$X$ is suitable.
+To check this, we ask whether a small side contains~$X$ and whether two small sides cover~$\atoms\setminus X$.
+Both questions are cut queries of Lemma~\ref{lem:queries}.
+
+Suppose now that~$X$ is not suitable.
+Then~$p\ge1$, and the complement of~$X$ is covered by two small sides.
+As it contains at most one atom, even one small side suffices.
+Consequently, \emph{no two small sides cover~$X$}, for otherwise three small sides would cover~$\atoms$.
+
+This observation suggests the following approach.
+We give the atoms of~$X$ weights of total mass one, and choose two small sides that together cover as much mass as possible.
+Every piece inside either side is weak, so we only have to consider the part left over.
+If a third small side covers an appreciable part of it, the three sides together cover more mass than any two small sides.
+Hence the part left over after the third step is suitable as well.
+If every small side covers very little of what is left, we shall use the argument of Section~\ref{sec:metric}.
+
+There are two points to take care of.
+First, many choices may be equally good, and we would like to try them all.
+We shall see that a small penalty for the orders of the sides keeps the list short.
+Second, two small sides may cover almost all atoms of~$X$.
+We shall choose the weights so that every pair leaves us a fraction of the mass bounded from below in terms of~$k$ alone.
+Throughout, we extend a distribution on a subset of~$\atoms$ by zero on the other atoms.
+
+\subsection{How many choices can tie?}
+
+We first give a simple counting argument, a weaker form of \cite[Lemma~6.2]{hex}.
+Suppose that every two members of a family differ on a set of appreciable mass.
+Then some point belongs to many members, but is missing from at least one of them.
+If we keep only the members containing this point, we save one step in any chain of strictly decreasing intersections.
+
+\begin{lemma}\label{lem:packing}
+Let~$\mathcal F$ be a family of sets on a finite probability space with measure~$\mu$, and let~$0<\delta\le1$.
+Suppose that~$\mu(S\setminus T)\ge\delta$ for all distinct~$S,T\in\mathcal F$.
+If an intersection starting with one member of~$\mathcal F$ can decrease strictly at most~$d$ times as we intersect it with further members, then~$|\mathcal F|\le\delta^{-d}$.
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on~$d$.
+We may assume that there are at least two members, which implies~$d\ge1$.
+Write~$I$ for their common intersection.
+Each member has mass at least~$\delta$ outside~$I$.
+Hence, by averaging, some point~$x$ outside~$I$ lies in at least~$\delta|\mathcal F|$ members.
+Any chain of intersections of members containing~$x$ can be extended by one strict decrease, simply by intersecting with a member missing~$x$.
+By induction, at most~$\delta^{-(d-1)}$ members contain~$x$, which proves the claim.
+\end{proof}
+
+We now explain the penalty.
+If two distinct optimal choices for one position have the same order, we can try their union and their intersection in place of one of them.
+We shall break ties in favour of larger sides, so the union must have higher order.
+By submodularity, the intersection then has lower order, and the saving in the penalty tells us how much mass the two choices must differ on.
+
+\begin{lemma}\label{lem:penalty}
+Let~$\mu$ be a probability distribution on~$\atoms$, and let~$0<\eta\le1$ with~$\log(1/\eta)=O(k)$.
+Assume that the data are rational with bit lengths polynomial in~$n+2^{O(k^2)}$.
+In time~$\cost$ we can produce either of the following lists.
+\begin{enumerate}
+\item All ordered pairs of small sides~$S,T$ maximizing
+\[
+           \mu(S\cup T)-\eta\bigl(\lambda(S)+\lambda(T)\bigr),
+\]
+with ties broken by maximum~$|S|+|T|$.
+\item For a given set~$U\subseteq\atoms$, all small sides~$R$ maximizing~$\mu(R\setminus U)-\eta\lambda(R)$, with ties broken by maximum~$|R|$.
+\end{enumerate}
+Each list has at most~$2^{O(k^2)}$ entries.
+\end{lemma}
+
+\begin{proof}
+Fix one position in the list of pairs, or the only position in the second list.
+For~$i<p$, let~$\mathcal F_i$ consist of the distinct sides of order~$i$ occurring in this position.
+In the first list, different members of~$\mathcal F_i$ may have different partners.
+Whenever we replace a side in a pair, we keep its partner fixed.
+
+No member of~$\mathcal F_i$ has a strictly larger small superset of order at most~$i$.
+Indeed, replacing the member by this superset could only improve the score or leave it unchanged, and would increase the size in the tie break.
+
+Let~$J$ be the intersection of one or more members of~$\mathcal F_i$, and suppose that intersecting with~$T\in\mathcal F_i$ decreases~$J$ strictly.
+Then~$J\cup T$ strictly contains~$T$ and is covered by two small sides.
+If its order were at most~$i$, it would be small, contrary to the preceding observation.
+Hence by~\eqref{eq:sub},
+\[
+        \lambda(J\cap T)
+        \le \lambda(J)+i-\lambda(J\cup T)
+        \le \lambda(J)-1 .
+\]
+Thus there are at most~$i$ strict decreases.
+In particular, two distinct members~$S,T$ are incomparable and their intersection is small of order at most~$i-1$.
+Replacing~$S$ by~$S\cap T$ in a solution containing~$S$ saves at least~$\eta$ in the penalty and loses at most~$\mu(S\setminus T)$ in covered mass.
+Optimality therefore gives~$\mu(S\setminus T)\ge\eta$.
+
+By Lemma~\ref{lem:packing} we have~$|\mathcal F_i|\le\eta^{-i}$.
+Summing over~$i<p\le k+1$ gives at most~$(k+1)\eta^{-k}$ choices per position.
+Even the square of this bound is~$2^{O(k^2)}$.
+To produce the lists we use Lemma~\ref{lem:queries}.
+The mass and the sizes are sums of local weights, and we subtract the penalties at the root, where the exact orders are known.
+\end{proof}
+
+\subsection{Giving the atoms invariant weights}\label{sec:weights}
+
+We would like to give more weight to atoms that the best pairs often miss.
+To see why this can work, we first find a small subset of~$X$ that no two small sides cover.
+Its uniform distribution would already give a good bound, but the choice of the subset may depend on the names of the atoms.
+We use this distribution only to prove that our updates make progress.
+In the algorithm we average over all best pairs at each step, using the multiplicative weights method~\cite{ahk}.
+
+\begin{lemma}\label{lem:weights}
+Suppose that no two small sides cover the nonempty set~$X$.
+In time~$\cost$ we can compute an invariant probability distribution~$\mu$ on~$X$, with common denominator at most~$5n$, such that for every pair of small sides~$S,T$ we have
+\[
+             \mu\bigl(X\setminus(S\cup T)\bigr)
+             \ge \frac{1}{2\cdot4^p}.
+\]
+\end{lemma}
+
+\begin{proof}
+For~$p=0$ we take the uniform distribution.
+So assume~$p\ge1$ and put~$\beta=4^{-p}$.
+
+\smallskip\noindent
+\emph{A distribution for comparison.}
+We use the decision tree of Lemma~\ref{lem:witness}.
+At an internal node we have two sets, each contained in a small side.
+For each set we take the largest small side of minimum order containing it.
+We choose a point of~$X$ outside both sides, which is possible by assumption, and branch on adding it to the first or the second set.
+As in Lemma~\ref{lem:witness}, we start with two empty sets and stop as soon as one of them lies in no small side.
+
+Let~$H$ be the set of points chosen anywhere in this tree.
+The depth is at most~$2p-1$, so~$|H|\le4^p$.
+If two small sides covered~$H$, at each step we could follow a branch that assigns the new point to a side containing it.
+Both sets would then stay inside their respective small sides all the way to a leaf, a contradiction.
+Thus the uniform distribution~$\nu$ on~$H$ leaves mass at least~$\beta$ outside every pair of small sides.
+
+\smallskip\noindent
+\emph{The update.}
+We start with the uniform distribution~$w$ on~$X$ and put~$\eta=\beta/(32(k+1))$.
+At each step we use Lemma~\ref{lem:penalty} to list the ordered pairs of small sides maximizing
+\begin{equation}\label{eq:weight-pairs}
+          w(S\cup T)-\eta\bigl(\lambda(S)+\lambda(T)\bigr).
+\end{equation}
+Among these we keep all pairs of maximum~$|S|+|T|$.
+The list is nonempty, as the empty side is small and repetitions are allowed.
+For~$x\in X$, let~$r(x)$ be the fraction of these pairs that miss~$x$.
+Their average uncovered mass is
+\[
+                         h=\sum_{x\in X}w(x)r(x).
+\]
+If~$h\ge7\beta/8$, we stop.
+Otherwise we multiply the weight of~$x$ by~$1+r(x)/8$ and normalize, giving
+\[
+                   w'(x)=w(x)\,\frac{1+r(x)/8}{1+h/8}.
+\]
+Isomorphisms preserve the list as a whole, so they also preserve the new distribution.
+
+\smallskip\noindent
+\emph{The number of updates.}
+To bound the number of steps, we look at how the weights of the atoms in~$H$ change.
+Each listed pair misses at least~$\beta$ of the mass of~$\nu$, so~$\sum_x\nu(x)r(x)\ge\beta$.
+Consider the average logarithm
+\[
+                 \Phi(w)=\sum_{x\in X}\nu(x)\log w(x),
+\]
+where the logarithms are natural.
+It starts at~$-\log|X|$ and is always at most zero.
+By concavity we have~$\log(1+t/8)\ge t\log(9/8)$ for~$0\le t\le1$.
+Hence at each update we have
+\begin{align*}
+ \Phi(w')-\Phi(w)
+   &=\sum_x\nu(x)\log(1+r(x)/8)-\log(1+h/8)\\
+   &\ge\beta\log(9/8)-h/8
+    \ge\beta/128 .
+\end{align*}
+For the last inequality we used~$\log(9/8)\ge1/8-1/128$ and~$h<7\beta/8$.
+Thus we make at most~$128\beta^{-1}\log|X|$ updates.
+
+All computations can be done with integers.
+We start with weight one at every atom of~$X$.
+If the list has~$J$ entries, we multiply the integer at~$x$ by~$8J+Jr(x)$.
+Dividing by the sum of the new integers gives exactly~$w'$.
+As each update adds only~$O(k^2)$ bits per atom, all steps together take time~$\cost$.
+
+\smallskip\noindent
+\emph{Rounding the weights.}
+At termination we need a bound for every pair.
+By optimality in~\eqref{eq:weight-pairs}, each listed pair misses at most~$2k\eta$ more mass than any given pair, since every small side has order at most~$k$.
+Averaging over the list, we see that every pair misses mass at least~$h-2k\eta\ge13\beta/16$.
+
+Later we shall count cuts of prescribed mass, so we would like a small common denominator.
+Put
+\[
+        b_x=\lceil 4|X|w(x)\rceil,\qquad
+        B=\sum_{x\in X}b_x,\qquad \mu(x)=b_x/B .
+\]
+As~$B\le 5|X|\le5n$, every set keeps at least~$4/5$ of its old mass.
+In particular, every pair misses mass at least~$\beta/2$.
+\end{proof}
+
+\paragraph{An example.}
+Take a cycle of length five and~195 isolated vertices.
+We start with singleton atoms, all active.
+Here~$k=p=2$ and the tangle points to the cycle.
+Indeed, a cut separating two vertices of the cycle from the other three has rank two.
+The small sides are precisely the sets containing at most one cycle vertex.
+
+The size tie break puts all isolated vertices on both small sides.
+As~$1/200>\eta=1/1536$, the twenty ordered choices of two distinct cycle vertices all give an optimum at the first step.
+Each cycle vertex is missed by three fifths of these pairs, and every isolate is covered.
+Thus each update multiplies the weight ratio of a cycle vertex to an isolate by~$1+3/40$.
+All twenty choices stay optimal.
+After~$t$ updates this ratio is~$u=(43/40)^t$, so~$h=3u/(195+5u)$ first reaches~$7\beta/8$ after~19 updates.
+In this way we increase the mass left outside each of the twenty optimal pairs while treating all five cycle vertices alike.
+
+\subsection{Two or three small sides}
+
+We can now carry out the plan from the beginning of the section, following the choice of sides in~\cite[Section~6.2]{hex}.
+Let~$\mu$ be the distribution of Lemma~\ref{lem:weights}.
+For now, let~$\epsilon$ be any positive rational less than one with~$\log(1/\epsilon)=O(k)$ and with~$O(k)$ bits.
+We shall specify it at the beginning of Section~\ref{sec:metric}.
+Put
+\[
+              \delta=\frac{1}{2\cdot4^p},
+              \qquad \eta=\frac{\delta\epsilon}{4k}.
+\]
+In particular we have~$\log(1/\eta)=O(k)$.
+
+We try every pair~$S,T$ on the first list of Lemma~\ref{lem:penalty} for~$\mu$ and this choice of~$\eta$.
+Write~$U=S\cup T$.
+By the choice of~$\mu$ and the optimality of the pair, respectively,
+\begin{equation}\label{eq:outside}
+       \mu(X\setminus U)\ge\delta,\qquad
+       \mu(S'\cup T')\le\mu(U)+2k\eta
+\end{equation}
+for any two small sides~$S',T'$.
+We split~$X$ first by~$S$ and then by~$T$, omitting empty parts.
+Every part inside~$U$ is weak.
+Only~$Y=X\setminus U$ remains to be considered.
+It is nonempty, and its order is at most~$3k$, as each split adds at most~$k$ to the order by~\eqref{eq:sub} and~\eqref{eq:posi}.
+
+We ask how much more mass a third small side can cover, using the second list of Lemma~\ref{lem:penalty} for~$U$.
+If the maximum of~$\mu(R\setminus U)-\eta\lambda(R)$ exceeds~$2k\eta$, we try every~$R$ on this list and split~$Y$ by~$R$.
+The part inside~$R$ is weak, and the complement of~$Y\setminus R$ contains~$U\cup R$.
+Its mass exceeds~$\mu(U)+2k\eta$, so by~\eqref{eq:outside} two small sides cannot cover it.
+Thus every nonempty part is suitable, and all orders are at most~$4k$.
+
+Otherwise every small side~$R$ satisfies~$\mu(R\setminus U)\le2k\eta+\eta\lambda(R)\le3k\eta$.
+If we restrict~$\mu$ to~$Y$ and normalize, the resulting distribution~$\mu'$ therefore satisfies
+\[
+        \mu'(R)=\frac{\mu(Y\cap R)}{\mu(Y)}
+            \le\frac{3k\eta}{\delta}=\frac34\epsilon<\epsilon .
+\]
+Its common denominator is the sum of the integers~$b_x$ over~$Y$, hence at most~$5n$.
+We pass~$Y$ with this distribution to the next section, also when~$Y=X$.
+
+By Lemma~\ref{lem:penalty} the total cost of listing the pairs and the third sides is~$\cost$.
+We make these choices only once in a terminal call, before starting the recursion on suitable sets.
+
+\section{When all small sides have little mass}\label{sec:metric}
+
+We write~$X$ for the remaining set of active atoms and~$\mu$ for its normalized distribution.
+Recall that~$\lambda(X)\le3k$ and that every small side has mass less than~$\epsilon$.
+This gives us a useful test for suitability.
+If we leave mass at least~$2\epsilon$ outside a piece, then two small sides cannot cover its complement, and the piece is suitable.
+
+A balanced cut of small order would therefore do very well.
+There may, however, be too many such cuts to try them all.
+Following~\cite[Sections~6.3--6.4]{hex}, we use all of them together to define a distance on the atoms.
+If a ball of small radius has enough mass, we can split along a slightly larger ball.
+Otherwise, the distances will help us find a matrix that agrees with the adjacency matrix between many small pieces.
+We shall then obtain a split with bounded unions.
+We give the details for our distribution~$\mu$, which may give very different weights to different atoms.
+
+We now fix the constants used in this argument.
+We take
+\[
+       a=\frac1{256},\qquad D=2^{(2k+2)/a},\qquad
+       L=D(D+1),\qquad \epsilon=L^{-5}.
+\]
+Here~$a$ is our unit of distance, and~$L$ will bound the number of different rows of the new matrix.
+The precise values are of little importance.
+We use~$L>\max\{k,8+4/a\}$ and~$\log L=O(k)$, so this choice of~$\epsilon$ meets the requirements of Section~\ref{sec:initial}.
+
+If an atom~$x\in X$ has mass greater than~$1/(6k)$, we try each such atom as a singleton part.
+As~$\epsilon<1/(6k)$, no small side contains~$x$.
+Hence the remaining set~$X\setminus\{x\}$ is suitable, and its order is at most~$4k$ by~\eqref{eq:posi}.
+We already have the table for~$x$.
+
+\subsection{Distances from all balanced cuts}
+
+We may now assume that every atom has mass at most~$1/(6k)$.
+Let~$\mathcal C$ be the family of all sides~$S\subseteq\atoms$ with
+\[
+             \lambda(S)\le k
+             \qquad\text{and}\qquad
+             \frac16\le\mu(S)\le\frac56 .
+\]
+To see that~$\mathcal C$ is nonempty, we place the mass of each atom on one of its original leaves in the rank decomposition.
+As in Lemma~\ref{lem:round}, we walk towards a branch of mass greater than~$1/2$ as long as there is one.
+We stop at an internal node, since every leaf has mass at most~$1/6$.
+The heaviest of its at most three branches has mass between~$1/3$ and~$1/2$.
+We round the cut at this edge to respect all atoms.
+At most~$k$ active adjustments move mass, each moves at most~$1/(6k)$, and passive adjustments move no mass.
+Hence both sides keep mass at least~$1/6$.
+
+Choose~$S$ uniformly from~$\mathcal C$.
+For atoms~$x,y$ put
+\[
+             d(x,y)=\Pr\bigl[S\text{ separates }x
+                                      \text{ and }y\bigr].
+\]
+This is a pseudometric, since every cut separating two atoms separates at least one of them from any third atom.
+We give original vertices the distances of their atoms.
+We write~$B_t(x)$ for the closed ball of radius~$t$ about~$x$.
+
+The algorithm computes these probabilities exactly.
+We count the members of~$\mathcal C$, and for each pair of atoms we count those that separate them.
+Lemma~\ref{lem:queries} applies with prescribed membership bits for the two atoms and one integer counter for mass, since the common denominator is at most~$5n$.
+In particular, the distances are invariant.
+
+\paragraph{Finding a ball of small order.}
+Two independent atoms drawn according to~$\mu$ are separated by any fixed cut in~$\mathcal C$ with probability at least~$2\cdot(1/6)\cdot(5/6)=5/18$.
+Their expected distance is therefore at least~$5/18$.
+By the triangle inequality, for every center~$x$ the mean of~$g(y)=d(x,y)$ under~$\mu$ is at least~$5/36>1/8$.
+Thus every ball of radius at most~$16a=1/16$ leaves mass greater than~$1/16$ outside, since~$g(y)\le1$ everywhere.
+
+The average order of the balls about~$x$ satisfies
+\begin{equation}\label{eq:balls}
+                  \int_0^1\lambda(B_t(x))\,dt\le k .
+\end{equation}
+To see this, list the atoms in decreasing order of~$g$, breaking ties arbitrarily.
+Let~$\Delta_y$ denote the change in~$\lambda$ when we add~$y$ to the preceding atoms.
+By submodularity we have~$\sum_{y\in A}\Delta_y\le\lambda(A)$ for every set~$A$, since adding only the atoms of~$A$ can only increase their individual contributions.
+Equality holds for every prefix, in particular for~$\{y:g(y)>t\}$.
+Now let~$S_x$ be the side of the sampled cut that misses~$x$.
+Each atom~$y$ belongs to~$S_x$ with probability~$g(y)$.
+By symmetry of~$\lambda$ we obtain
+\[
+ \int_0^1\lambda(B_t(x))\,dt
+   = \int_0^1\sum_{y:\,g(y)>t} \Delta_y\,dt
+   = \sum_y \Delta_y g(y)
+   = \mathbb E\sum_{y\in S_x}\Delta_y
+   \le \mathbb E\lambda(S_x)\le k .
+\]
+
+Suppose that some ball~$B_{8a}(x)$ has mass greater than~$2\epsilon$.
+For every radius between~$8a$ and~$16a$, both the ball about~$x$ and its complement have mass greater than~$2\epsilon$.
+By~\eqref{eq:balls} some radius in this interval gives a ball of order at most~$k/(8a)=32k$.
+We try all distinct balls in this range of radii with the stated mass and order bounds, over all centers.
+There are at most~$n(n+1)$ choices, as a ball changes only when the radius reaches a distance from its center.
+We intersect both sides of each cut with~$X$.
+The two parts are suitable by the mass bound, and both have order at most~$35k$ by~\eqref{eq:sub}.
+This finishes the construction in this case.
+
+\subsection{Predicting entries at a distance}\label{sec:far}
+
+We are left with the case in which every ball of radius~$8a$ has mass at most~$2\epsilon$.
+It would help us if edges joined only nearby atoms.
+We shall arrange this for most atoms by adding a matrix~$P$ to~$M$ over~$\F$.
+For distant vertices we would like to predict their adjacency from a small amount of information at each endpoint, and to put that prediction in~$P$.
+
+The following lemma of~\cite[Lemma~6.3]{hex} gives us this information.
+The idea is to split rows whenever they disagree on a column far from both of them.
+A sequence of such splits gives a triangular matrix after a correction of rank at most one.
+Comparing its rank with the expected cut rank will bound the length of the sequence.
+We then group the rows in an invariant way, allowing a few balls of exceptional indices.
+
+\begin{lemma}\label{lem:far}
+Let~$A$ be a symmetric binary matrix with index set~$I$.
+Let~$d$ give the separation probabilities of a distribution on cuts of~$I$ of expected cut rank at most~$r$ in~$A$.
+For~$\alpha>0$, call~$x,y$ \emph{far} if~$d(x,y)\ge\alpha$, and put~$D=2^{\lfloor(2r+2)/\alpha\rfloor}$.
+
+Given~$A$ and the comparisons of the distances with~$\alpha$, we can compute, invariantly and in polynomial time, a partition of~$I$ into at most~$D$ classes, a set~$B$ covered by at most~$4D$ balls of radius~$2\alpha$, and for each~$x\in I\setminus B$ a binary vector~$v_x$ indexed by the classes.
+Writing~$\cl(y)$ for the class of~$y$, we have
+\[
+              A_{xy}=v_x[\cl(y)]
+              \qquad\text{if }x\notin B
+                        \text{ and }d(x,y)\ge\alpha .
+\]
+There are at most~$D$ different vectors.
+Two rows agreeing on every column far from both belong to the same class and, if both are outside~$B$, have the same vector.
+\end{lemma}
+
+\begin{proof}
+\emph{Bounding the number of row types.}
+Starting with all rows, we split a set of rows according to their entries in a column~$y$ whenever two rows in the set are far from~$y$ and disagree there.
+We continue on both parts as long as possible.
+We call the sets at the leaves of this binary tree \emph{types}.
+Rows of one type agree on every column far from both.
+
+Consider a path of length~$\ell$ from the root to a leaf.
+At step~$i$, let~$y_i$ be the column used and~$b_i$ the bit of the branch we follow.
+Among the rows we leave behind, choose a row~$x_i$ far from~$y_i$.
+Then~$A_{x_i y_i}\ne b_i$, whereas~$A_{x_i y_j}=b_j$ for~$j<i$.
+Hence the matrix
+\[
+                      (A_{x_i y_j}+b_j)_{i,j=1}^{\ell}
+\]
+is upper triangular with ones on the diagonal.
+Every principal submatrix has full rank.
+Subtracting the same vector from every row decreases the rank by at most one, so for any set~$J$ of indices we have~$\rk\bigl((A_{x_i y_j})_{i,j\in J}\bigr)\ge |J|-1$.
+
+For a cut of rank~$q$, consider the indices~$i$ for which the cut separates~$x_i$ from~$y_i$.
+Group them by which side contains~$x_i$.
+For either group the corresponding submatrix lies in the cut matrix or its transpose, so the group has at most~$q+1$ members.
+Taking expectations gives~$\alpha\ell\le2r+2$, since each pair is far.
+Thus the tree has at most~$D$ leaves.
+
+\smallskip\noindent
+\emph{Choosing the classes.}
+We join two rows when they agree on every column far from both, and take the connected components of this graph as our classes.
+Every type lies in one class, so there are at most~$D$ classes.
+Agreement need not pass along a path if some intermediate row is close to the column under consideration.
+Let~$B_0$ consist of the columns on which two rows of one class, both far from the column, disagree.
+
+To cover~$B_0$, identify the rows of each type in the graph and take a spanning forest of the resulting graph on types.
+For each forest edge choose two joined rows witnessing this edge.
+There are at most~$2D$ chosen rows.
+A column outside the balls of radius~$\alpha$ about these rows is far from all of them.
+At such a column, agreement passes along every path in the forest.
+Indeed, the two witnesses of each edge agree, and within a type all rows far from the column agree.
+Thus the balls cover~$B_0$.
+
+\smallskip\noindent
+\emph{Reading the vectors.}
+For each class covered by two balls of radius~$\alpha$, we add to~$B_0$ all indices at distance at most~$\alpha$ from some member of the class.
+By the triangle inequality, two balls of radius~$2\alpha$ cover the added indices for this class.
+Thus at most~$4D$ balls of radius~$2\alpha$ cover the resulting set~$B$.
+
+For any~$x,x'\notin B$, every class has a member far from both.
+Indeed, for the classes considered in the enlargement every member is far from both, and for each remaining class the two balls of radius~$\alpha$ about~$x,x'$ fail to cover it.
+This also holds for~$x=x'$.
+
+We can now read the value of~$v_x$ at a class from any member of that class far from~$x$.
+By symmetry and~$x\notin B_0$ the value is well defined.
+If~$x,x'$ agree on their common far columns, we may read both vectors at the same member of each class, so the vectors agree.
+In particular there is at most one vector per type, hence at most~$D$ vectors.
+
+The algorithm uses only the graph of agreeing rows, its classes, the exceptional sets and the vectors.
+We can test coverage by two balls by trying all pairs of centers.
+All these operations are invariant and take polynomial time.
+The tree of types and the spanning forest served only to prove the bounds.
+\end{proof}
+
+\subsection{Small components after a matrix correction}
+\label{sec:components}
+
+We apply Lemma~\ref{lem:far} to the original vertices, taking~$A=M$, distance threshold~$\alpha=a$ and rank bound~$r=k$.
+The cuts are obtained by expanding the atoms on the two sides of a cut sampled from~$\mathcal C$, so the bound~$D$ is the one fixed at the beginning of this section.
+
+For a pair of vertices~$x,y$, each endpoint outside~$B$ gives a prediction for~$M_{xy}$, namely~$v_x[\cl(y)]$ or~$v_y[\cl(x)]$.
+If there is at least one prediction and all available predictions agree, we put their common value in~$P_{xy}$.
+In all other cases we put zero.
+We use the same rule on the diagonal.
+Thus~$P$ is symmetric, and a row is determined by the class of its vertex and its vector, with one extra possibility for a missing vector.
+In particular the matrix~$P$ has at most~$D(D+1)=L$ different rows.
+
+Put~$Q=M+P$.
+For a far pair we have~$Q_{xy}=0$ as soon as one endpoint is outside~$B$.
+We form a graph on~$\atoms$ by joining distinct atoms whenever their block in~$Q$ contains a one.
+We call its connected components \emph{residual components}.
+Between different components the matrices~$M$ and~$P$ agree.
+
+\paragraph{Bounding the mass of a component.}
+We claim that every residual component has mass at most~$L^{-3}$.
+The idea is that a large component would contain many paths far apart from one another.
+Each path has a good chance of crossing a sampled cut, and paths far apart contribute independent rows to the cut matrix of~$Q$.
+
+Suppose that a component~$C$ has mass greater than~$L^{-3}$.
+Take the at most~$4D$ centers covering~$B$ by balls of radius~$2a$, and replace each center by its atom.
+Outside the balls of radius~$8a$ about these centers, take a maximal set~$Z$ of atoms in~$C$ at pairwise distances greater than~$8a$.
+By maximality, the balls of radius~$8a$ about the centers and the atoms in~$Z$ cover~$C$.
+Hence
+\[
+                        \mu(C)\le 2\epsilon(4D+|Z|).
+\]
+
+For each~$z\in Z$ we follow a path in~$C$ from~$z$ until we first reach an atom at distance at least~$a$ from~$z$.
+Such a path exists, since the ball~$B_a(z)$ has mass at most~$2\epsilon<L^{-3}$.
+Every step, including the last, starts within distance~$a$ of~$z$, so the starting atom contains no vertex of~$B$.
+The step therefore has length less than~$a$, by the definition of~$Q$.
+It follows that the whole path lies in~$B_{2a}(z)$, and all its atoms avoid~$B$.
+Moreover, atoms on different paths have distance greater than~$4a$.
+Thus all entries of~$Q$ between different paths are zero.
+
+Whenever a sampled cut separates the ends of one of these paths, we choose an edge along the path crossing the cut.
+In its block of~$Q$ we choose an entry~$Q_{xy}=1$, with the row on the sampled side and the column on the other side.
+The chosen rows and columns form an identity matrix when we order them by their paths, as illustrated in Figure~\ref{fig:residual-paths}.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\centering
+\begin{tikzpicture}[font=\small,draw=ink,text=ink,
+    point/.style={circle,fill=ink,inner sep=1.6pt},
+    pick/.style={circle,fill=rust,inner sep=1.8pt}]
+  \foreach \i/\u in {1/0,2/3.95,3/7.9}{
+    \begin{scope}[shift={(\u,0)}]
+      \draw[fill=pale,draw=teal!70] (0,0) circle (.95);
+      \draw[teal,line width=1pt] (0,0) -- (.26,.24);
+      \draw[rust,line width=1.4pt] (.26,.24) -- (.12,.68);
+      \node[point,label=below left:{$z_{\i}$}] at (0,0) {};
+      \node[pick] at (.26,.24) {};
+      \node[pick] at (.12,.68) {};
+      \node[anchor=west,inner sep=1pt] at (.38,.12) {$x_{\i}$};
+      \node[anchor=east,inner sep=1pt] at (.02,.68) {$y_{\i}$};
+    \end{scope}
+  }
+  \draw[ink,densely dashed] (-1.25,.45) -- (9.1,.45);
+  \node[anchor=east] at (-1.08,.12) {$S$};
+  \node[anchor=east] at (-1.08,.78) {$\overline S$};
+  \draw[-{Latex[length=2mm]},teal,thick] (9.2,0) -- (9.85,0);
+  \node at (11.2,.82) {$(Q_{x_i y_j})_{i,j}$};
+  \node at (11.2,-.2) {$\begin{pmatrix}
+      \textcolor{rust}{1}&0&0\\0&\textcolor{rust}{1}&0\\
+      0&0&\textcolor{rust}{1}
+    \end{pmatrix}$};
+\end{tikzpicture}
+
+\caption{The circles indicate the balls~$B_{2a}(z_i)$.
+A crossing edge on each path gives a pair of vertices~$x_i,y_i$ with~$Q_{x_i y_i}=1$.
+Different paths give the off-diagonal zeros.}
+\label{fig:residual-paths}
+\end{minipage}
+\end{center}
+
+Every sampled cut has rank at most~$k+L$ in~$Q$, as its rank in~$M$ is at most~$k$ and~$\rk P\le L$.
+Each path has its ends separated with probability at least~$a$.
+Taking expectations gives~$a|Z|\le k+L$, and hence
+\[
+       \mu(C)\le 2\epsilon\bigl(4D+(k+L)/a\bigr)
+          \le (8+4/a)\epsilon L < \epsilon L^2=L^{-3},
+\]
+a contradiction.
+
+\subsection{Finding components whose rows span a small space}
+\label{sec:columns}
+
+We would like to take the residual components as the parts of our split.
+Across any union of components, the entries of~$M$ agree with those of~$P$.
+So far this only gives an order bound of~$L$, which is exponential in~$k$.
+Fortunately we need only a collection of components of sufficient mass whose rows together span a space of small dimension.
+We can then put all remaining components in one part.
+
+The following argument is based on~\cite[Lemma~6.4]{hex}.
+We mark a basis of columns in the original rank decomposition.
+Between the marks we shall find a piece with only two boundary edges.
+Its rows towards the marks have rank at most~$2k$ in~$M$.
+To transfer this bound to~$P$, we shall discard a few components, taking care also of atoms split by edges of the original tree.
+
+\begin{lemma}\label{lem:columns}
+There is a collection of residual components of total mass at least~$1/(10L)$ such that all rows of~$P$ indexed by vertices in these components lie in the span of at most~$2k$ rows of~$P$.
+\end{lemma}
+
+\begin{proof}
+We mark the leaves corresponding to a basis of the columns of~$P$.
+There are at most~$L$ marks.
+If there are none, we take all components and the zero space.
+Otherwise we delete at most~$4L$ edges of the tree to isolate the marks, in such a way that each piece containing unmarked leaves has at most two boundary edges.
+
+For one mark we delete its incident edge.
+For at least two marks, consider the minimal subtree connecting them.
+We delete the edges at the marked leaves and all edges of this subtree incident to its branch vertices.
+There are at most~$L-2$ branch vertices, each of degree three.
+The remaining portions of the connecting subtree away from the isolated marks and branch vertices are paths, possibly consisting of a single node.
+Each such path, together with the subtrees attached to it, has at most two boundary edges, as in Figure~\ref{fig:column-tree}.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\centering
+\begin{tikzpicture}[font=\small,text=ink,draw=ink,
+    cut/.style={rust,dashed,line width=.9pt},
+    tree/.style={teal,line width=1pt},
+    branch/.style={circle,fill=ink,inner sep=1.5pt},
+    leaf/.style={circle,draw=ink,fill=white,inner sep=1.8pt},
+    basisleaf/.style={rectangle,draw=rust,fill=rust,inner sep=2.2pt}]
+  \fill[pale,rounded corners=5pt] (-2.56,-1.62) rectangle (2.56,1.62);
+  \foreach \s in {-1,1}{
+    \draw[cut] (\s*3.6,0) -- (\s*2.2,0);
+    \foreach \t in {-1,1}{
+      \draw[cut] (\s*3.6,0) -- (\s*4.75,\t*.75) -- (\s*5.95,\t*1.45);
+      \draw[ink] (\s*4.75,\t*.75) -- (\s*5.95,\t*.52);
+      \node[branch] at (\s*4.75,\t*.75) {};
+      \node[leaf] at (\s*5.95,\t*.52) {};
+      \node[basisleaf] at (\s*5.95,\t*1.45) {};
+    }
+    \node[branch] at (\s*3.6,0) {};
+  }
+  \draw[tree] (-2.2,0) -- (2.2,0);
+  \foreach \s in {-1,1}{
+    \draw[tree] (\s*2.2,0) -- (\s*2.2,-\s*.98);
+    \draw[tree] (\s*.7,0) -- (\s*.7,-\s*.7);
+    \foreach \u in {.15,1.25}{
+      \draw[tree] (\s*.7,-\s*.7) -- (\s*\u,-\s*1.36);
+      \node[leaf] at (\s*\u,-\s*1.36) {};
+    }
+    \node[leaf] at (\s*2.2,-\s*.98) {};
+    \node[branch] at (\s*2.2,0) {};
+    \node[branch] at (\s*.7,0) {};
+    \node[branch] at (\s*.7,-\s*.7) {};
+  }
+  \node[above] at (-2.94,0) {$e_1$};
+  \node[above] at (2.94,0) {$e_2$};
+  \node[teal] at (1.25,.84) {$W$};
+\end{tikzpicture}
+
+\caption{The squares mark the basis columns.
+We delete the dashed edges.
+Every path from the shaded piece~$W$ to a marked leaf leaves~$W$ through~$e_1$ or~$e_2$.}
+\label{fig:column-tree}
+\end{minipage}
+\end{center}
+
+We next bound the number of residual components split by one deleted edge.
+By Lemma~\ref{lem:round}, the edge splits at most~$k$ active atoms and possibly the passive atom, accounting for at most~$k+1$ components.
+Every other split component has whole atoms on both sides of the edge.
+By connectedness there is an entry~$Q_{xy}=1$ between two such atoms on opposite sides.
+One entry per component again gives an identity submatrix, since~$Q$ vanishes between components.
+The cut has rank at most~$k+L$ in~$Q$.
+Altogether the edge therefore splits at most~$2k+L+1$ components.
+
+We discard all components split by a deleted edge and all components containing a marked vertex.
+As each component has mass at most~$L^{-3}$, we lose mass at most
+\[
+             \bigl(4L(2k+L+1)+L\bigr)L^{-3}
+                  \le 17/L<1/2 .
+\]
+There are at most~$4L+1$ pieces of the tree, and every surviving component lies wholly in one piece.
+Hence some piece~$W$ contains surviving components of total mass at least~$1/(10L)$.
+
+Let~$J$ index the marked columns and let~$I$ be the set of original vertices in these surviving components in~$W$.
+Every marked vertex belongs to a different component from every vertex of~$I$, so~$P[I,J]=M[I,J]$.
+We group the marks according to the first edge through which the path from~$W$ to the mark leaves~$W$.
+For each of the at most two groups, the corresponding columns of~$M[I,J]$ form a submatrix of a cut matrix of rank at most~$k$.
+Thus~$\rk P[I,J]\le2k$.
+As the columns in~$J$ span all columns of~$P$, the full rows indexed by~$I$ also have rank at most~$2k$.
+Taking a basis among these rows proves the lemma.
+\end{proof}
+
+\paragraph{Choosing the split.}
+The marked leaves and the tree piece in the proof may depend on arbitrary choices.
+To obtain an invariant family, we enumerate all spans of at most~$2k$ distinct rows of~$P$, including the zero space.
+There are at most~$(L+1)^{2k}=2^{O(k^2)}$ candidates.
+For each span we select every residual component for which all rows of its vertices lie in the span.
+By Lemma~\ref{lem:columns}, for at least one choice the selected components have total mass at least~$1/(10L)$.
+Let us see why this suffices.
+
+Each selected component forms a part, and all other components together form one further part if there are any.
+For any union of parts, one side of the cut consists entirely of selected components.
+Across the cut~$M$ agrees with~$P$, so the cut has order at most~$2k$.
+The complement of a selected part has mass at least~$1-L^{-3}$, and the complement of the remaining part has mass at least~$1/(10L)$.
+Both bounds exceed~$2\epsilon$.
+
+Finally we intersect the parts with~$X$ and omit empty intersections.
+All mass lies on~$X$, so we obtain a proper split into suitable sets.
+Every internal cut matrix for a union of the new parts is a submatrix of the corresponding cut matrix before intersection.
+Thus all internal ranks are at most~$2k$, and the exterior of~$X$ adds at most~$3k$ to the order of each child.
+We can now apply Lemma~\ref{lem:rwportminor} and continue with the recursion of Section~\ref{sec:suitable}, just as in the case of a ball of large mass.
+
+\paragraph{Which choices do we try?}
+It is useful to separate the argument that a good split exists from the rule that we use to find one.
+We give the precise rule here, since it is also the one used in the formal proof.
+
+For each optimal pair from Section~\ref{sec:initial}, let us write~$Y$ again for the set left after removing the two small sides.
+We try every optimal third side, every singleton in~$Y$, and every closed ball with center an atom and radius the distance to another atom or to the center itself.
+In addition we try all the row spans described above.
+For the last two searches we use the family~$\mathcal C$ for the distribution restricted to~$Y$ and normalized.
+If~$\mathcal C$ is empty, we take all distances and the correction matrix to be zero.
+
+We intersect the resulting parts with~$Y$.
+We keep a choice if each part with at least two atoms is suitable and has order at most~$35k$.
+Empty parts need no work, and for singletons we already have the tables.
+We test suitability as at the beginning of Section~\ref{sec:initial}.
+For the row spans the bound~$2k$ on internal cuts follows from the span alone, even when the mass estimates do not apply.
+We use the same rule for joining the parts of a row split even if there is only one part.
+In every case we now work on suitable sets or singletons, so we never repeat the search for a pair on a remaining part.
+
+The mass estimates show that at least one choice passes these tests.
+The additional choices cause no difficulty.
+We still have at most~$n^2$ balls and~$(L+1)^{2k}$ row tuples per pair, since the bound on the number of rows only uses the prediction lemma.
+All the tests are preserved by isomorphisms.
+We take the least result for each basis over all choices that pass.
+
+\section{Putting the arguments together}\label{sec:assembly}
+
+Let us return to the question from the introduction.
+We started with an arbitrary rank decomposition, and several times in the proof we made choices on this tree.
+We first explain why these choices do not affect the numbered graph we obtain.
+We then count how often we have to construct a table.
+Finally we show how to recover all labelings from an algorithm that gives us just the numbered graph.
+
+\begin{proof}[Proof of Theorem~\ref{main}]
+We first compute the rank-width~$k$ of~$G$ and an optimal rank decomposition as described in Appendix~\ref{sec:width}.
+Isomorphic inputs give the same value of~$k$, although the decompositions may differ.
+
+\smallskip\noindent
+\emph{The numbered graph.}
+We start with a table for each vertex and apply the recursion of Section~\ref{sec:hierarchy}.
+At each step we contract all minimal distinguishing sides that avoid the passive atom.
+These sides are determined by the tangles.
+The trees and the witnesses used to find them do not enter their definition.
+
+In a terminal call we are given the tables of all active atoms.
+If the active set is suitable, we apply Section~\ref{sec:suitable}.
+Otherwise we use Sections~\ref{sec:initial} and~\ref{sec:metric} to divide it into suitable sets and pieces for which we can compute the table directly.
+Whenever there is a choice, we have specified a family of choices that is carried to the corresponding family by every isomorphism.
+For example, in the distance argument we used an arbitrary tree to show that some collection of components has the required properties.
+The search tries all spans of at most~$2k$ rows and checks the resulting pieces directly.
+The tree used to prove existence plays no part in this test.
+
+It follows by induction, using the rules of Section~\ref{sec:states}, that the entries of the tables agree for corresponding bases.
+At the very last step we have a table for the whole vertex set.
+There are no columns outside this set, so there is just one entry and all port words are empty.
+On deleting these words we obtain a copy of~$G$ on~$[n]$, and the copies obtained from isomorphic inputs are identical.
+
+\smallskip\noindent
+\emph{The running time.}
+All the orders at which we construct tables are~$O(k)$.
+This includes the intermediate sets formed when we apply a test, since we bring the order back down to~$3k$ before the next test.
+Thus a table has at most~$2^{O(k^2)}$ entries.
+Each entry describes just one numbered graph with colors and binary words.
+
+Let us count the work from the inside out.
+\begin{enumerate}
+\item Within a suitable set we make recursive calls on the parts of a \emph{single} proper partition.
+Even when different orders of the tests give different trees, Lemma~\ref{lem:sweep} allows us to use the same tables at the leaves of all these trees.
+Consequently the recursion has fewer than~$2n$ nodes, and at each node the work apart from the recursive calls takes time~$\cost$.
+\item To reach the suitable sets we try at most one pair of small sides and one further small side in each alternative.
+We use the distance argument at most once per alternative.
+There are at most~$\cost$ alternatives altogether in a terminal call.
+In particular, although the matrix~$P$ of Section~\ref{sec:components} may have~$L=2^{O(k)}$ distinct rows, we need only try spans of at most~$2k$ of them.
+We can therefore afford to solve the suitable sets afresh for each alternative.
+\item The recursion on tangles has only linearly many calls.
+Once we have computed the table inside a distinguishing side, we use it for the corresponding atom in the central problem.
+No choice made in the central problem requires us to solve the problem inside the side a second time.
+\end{enumerate}
+Thus we multiply only a fixed number of factors of the form~$\cost$.
+The arithmetic also fits this bound.
+A count of tuples of a fixed number of cuts has~$O(n)$ bits.
+After rounding, the common denominator for the masses is at most~$5n$.
+Before rounding we use the larger integers only for optimization, as explained in Section~\ref{sec:weights}.
+This proves the running time claimed for the canonical form.
+
+\smallskip\noindent
+\emph{The labelings.}
+Suppose we want to know whether a partial matching of vertices of two graphs extends to an isomorphism.
+Give the matched pairs distinct positive indices, the same at both ends of a pair, and give index zero to all unmatched vertices.
+Replace each color by the pair consisting of the old color and the new index.
+The two resulting canonical forms agree if and only if the matching extends.
+In this way we can find an isomorphism from~$G$ to its canonical form by matching one more vertex at a time, always keeping a matching that extends.
+
+To obtain generators of~$\Aut(G)$, take two copies of~$G$ and fix any listing~$v_1,\ldots,v_n$ of its vertices.
+For each~$i$ find one automorphism for every possible image of~$v_i$ among automorphisms fixing~$v_1,\ldots,v_{i-1}$ pointwise.
+We can do this by the same matching procedure.
+To see that the resulting automorphisms generate the group, take any automorphism fixing the first~$i-1$ vertices.
+Compose it on the left with the inverse of our chosen automorphism with the same image of~$v_i$.
+The result fixes the first~$i$ vertices.
+Repeating this operation leaves us with the identity.
+
+We have made only polynomially many calls on graphs whose underlying uncolored graphs have not changed.
+Hence the same time bound holds for finding all labelings.
+\end{proof}
+
+\subsection{Can we use smaller tables?}
+
+There is a simple example where our choice of names for the ports leads to a large table.
+Take a set~$B$ of~$k$ vertices and, for each subset of~$B$, add one vertex having precisely this subset as its neighborhood.
+There are no edges within either side.
+Every cut has rank at most~$k$.
+Indeed, each vertex of~$B$ accounts for one row or one column, and together these cover all nonzero entries.
+At the cut separating~$B$ from the new vertices, all binary rows of length~$k$ occur.
+The number of ordered bases among them is
+\[
+                 \prod_{i=0}^{k-1}(2^k-2^i)=2^{\Theta(k^2)}.
+\]
+Thus even at a single cut the table of Section~\ref{sec:states} can have this many indices.
+In the example we can of course describe the set of rows very briefly.
+Can we also give a short description of how the numbered graphs depend on the basis?
+In particular, can we canonize graphs of rank-width~$k$ in time~\mbox{$2^{o(k^2)}n^{O(1)}$}?
+A natural goal would be to match the running time of~\mbox{$2^{O(k\log k)}n^{O(1)}$} reported for isomorphism testing in~\cite{hex2}.
+
+\section*{Use of artificial intelligence and formal verification}
+
+We used OpenAI's ChatGPT in developing the results of this paper.
+We also used Codex to write the formal proofs in Lean~4~\cite{lean} with the mathematical library Mathlib~\cite{mathlib}.
+
+The accompanying Lean project proves that the algorithm gives a canonical copy and all isomorphisms to this copy.
+It also bounds the number of high-level operations by~$\cost$.
+For example, the proof counts how often we join a family of children and how many queries we make when listing optimal cuts.
+The cost of carrying out an individual join or query is analyzed in the paper.
+The formal proof takes the invariant prediction guarantee of Lemma~\ref{lem:far} as a hypothesis.
+The \href{https://github.com/sebastian-siebertz/rankwidth-canonization/blob/main/Verification.md}{proof guide} accompanying the sources describes the precise cost model and assumptions.
+
+\begin{thebibliography}{99}
+\small\raggedright
+\setlength{\itemsep}{3.3pt}
+
+\bibitem{ahk}
+Sanjeev Arora, Elad Hazan and Satyen Kale.
+\href{https://theoryofcomputing.org/articles/v008a006/}{The multiplicative weights update method: A meta-algorithm and applications}.
+\emph{Theory of Computing} 8 (2012), 121--164.
+
+\bibitem{babai}
+L\'aszl\'o Babai.
+Graph isomorphism in quasipolynomial time.
+\emph{STOC} 2016, 684--697.
+See also \arxiv{1512.03547}.
+
+\bibitem{canon}
+L\'aszl\'o Babai.
+\href{https://doi.org/10.1145/3313276.3316356}{Canonical form for graphs in quasipolynomial time: Preliminary report}.
+\emph{STOC} 2019, 1237--1246.
+
+\bibitem{bl}
+L\'aszl\'o Babai and Eugene M. Luks.
+Canonical labeling of graphs.
+\emph{STOC} 1983, 171--183.
+
+\bibitem{bach}
+Francis Bach.
+\href{https://doi.org/10.1561/2200000039}{Learning with submodular functions: A convex optimization perspective}.
+\emph{Foundations and Trends in Machine Learning} 6 (2013), 145--373.
+
+\bibitem{cl}
+Minyu Chen and Guoqiang Li.
+Graph isomorphism in~\mbox{$2^{o(\log^2 n)}$} time via common extensions of local bijections.
+\arxiv{2612.35979v2}, 2026.
+
+\bibitem{co}
+Bruno Courcelle and Sang-il Oum.
+Vertex-minors, monadic second-order logic, and a conjecture by Seese.
+\emph{Journal of Combinatorial Theory, Series B} 97 (2007), 91--126.
+
+\bibitem{hex}
+Radu Curticapean (contributor, no claim of authorship).
+\href{https://hexagonmath.org/pdf/2612.07401v1}{Graph isomorphism parameterized by rank-width, treewidth and leafage}.
+Hexagon 2612.07401v1, 24 December 2026.
+We use this version for all section and lemma numbers.
+
+\bibitem{hex2}
+Radu Curticapean (contributor).
+\href{https://hexagonmath.org/2612.07401v2}{Graph isomorphism parameterized by rank-width, treewidth and leafage}.
+Hexagon 2612.07401v2, 28 December 2026.
+
+\bibitem{der}
+Bireswar Das, Murali Krishna Enduri and I.~Vinod Reddy.
+\href{https://doi.org/10.1016/j.tcs.2017.09.013}{Polynomial-time algorithm for isomorphism of graphs with clique-width at most three}.
+\emph{Theoretical Computer Science} 819 (2020), 9--23.
+
+\bibitem{lean}
+Leonardo de Moura and Sebastian Ullrich.
+\href{https://doi.org/10.1007/978-3-030-79876-5_37}{The Lean~4 theorem prover and programming language}.
+\emph{CADE} 2021, 625--635.
+
+\bibitem{es}
+Michael Elberfeld and Pascal Schweitzer.
+Canonizing graphs of bounded tree width in logspace.
+\emph{STACS} 2016, Article~32.
+Full version, \arxiv{1506.07810}.
+
+\bibitem{ganz}
+David Ganz (contributor).
+\href{https://hexagonmath.org/2612.06960v1}{Deterministic graph canonization in~\mbox{$n^{O(\log h)}$} time for graphs excluding a topological~$K_h$: Local permutation groups and invariant cores}.
+Hexagon 2612.06960v1, December 2026.
+
+\bibitem{gn}
+Martin Grohe and Daniel Neuen.
+\href{https://doi.org/10.1145/3568025}{Canonisation and definability for graphs of bounded rank width}.
+\emph{ACM Transactions on Computational Logic} 24 (2023), Article~6.
+We use the numbering of \arxiv{1901.10330v2}.
+
+\bibitem{gnsw}
+Martin Grohe, Daniel Neuen, Pascal Schweitzer and Daniel Wiebking.
+\href{https://doi.org/10.4230/LIPIcs.ICALP.2018.67}{An improved isomorphism test for bounded-tree-width graphs}.
+\emph{ICALP} 2018, Article~67.
+Full version, \arxiv{1803.06858}.
+
+\bibitem{gs-tangle}
+Martin Grohe and Pascal Schweitzer.
+\href{https://doi.org/10.1137/15M1027565}{Computing with tangles}.
+\emph{SIAM Journal on Discrete Mathematics} 30 (2016), 1213--1247.
+We use the numbering of \arxiv{1503.00190v3}.
+
+\bibitem{gs-rank}
+Martin Grohe and Pascal Schweitzer.
+\href{https://doi.org/10.1109/FOCS.2015.66}{Isomorphism testing for graphs of bounded rank width}.
+\emph{FOCS} 2015.
+Full version, \arxiv{1505.03737}.
+
+\bibitem{hj}
+MohammadTaghi Hajiaghayi and Mahdi JafariRaviz.
+Deterministic~\mbox{$n^{O(\log n)}$} graph isomorphism algorithm via inherited decompositions.
+\arxiv{2611.01399v2}, 2026.
+
+\bibitem{hj2}
+MohammadTaghi Hajiaghayi and Mahdi JafariRaviz.
+\href{https://hexagonmath.org/pdf/2612.06414v1}{Deterministic graph isomorphism in~\mbox{$n^{o(\log n)}$} time}.
+\arxiv{2612.39483}, 2026.
+
+\bibitem{ho}
+Petr Hlin\v{e}n\'y and Sang-il Oum.
+Finding branch-decompositions and rank-decompositions.
+\emph{SIAM Journal on Computing} 38 (2008), 1012--1032.
+
+\bibitem{jko}
+Jisu Jeong, Eun Jung Kim and Sang-il Oum.
+Finding branch-decompositions of matroids, hypergraphs, and more.
+\emph{SIAM Journal on Discrete Mathematics} 35 (2021), 2544--2617.
+
+\bibitem{kal}
+Antonios Kalampakas.
+Decomposition profiles and Weisfeiler--Leman dimension for graphs of bounded rank width.
+\arxiv{2610.10800}, 2026.
+
+\bibitem{ko}
+Tuukka Korhonen and Sang-il Oum.
+Branch-width of connectivity functions is fixed-parameter tractable.
+\emph{FOCS} 2026, 574--581.
+We use the numbering of \arxiv{2601.04756v2}.
+
+\bibitem{ks}
+Tuukka Korhonen and Marek Soko{\l}owski.
+Almost-linear time parameterized algorithm for rankwidth via dynamic rankwidth.
+\emph{STOC} 2024.
+Full version, \arxiv{2402.12364}.
+
+\bibitem{kwon}
+O-joung Kwon.
+An FPT 2-approximation algorithm for clique-width.
+\arxiv{2612.33245}, 2026.
+
+\bibitem{lrs}
+Michael Levet, Puck Rombach and Nicholas Sieger.
+\href{https://doi.org/10.4230/LIPIcs.SWAT.2024.32}{Canonizing graphs of bounded rank-width in parallel via Weisfeiler--Leman}.
+\emph{SWAT} 2024, LIPIcs 294, Article~32.
+
+\bibitem{lpps}
+Daniel Lokshtanov, Marcin Pilipczuk, Micha{\l} Pilipczuk and Saket Saurabh.
+\href{https://doi.org/10.1137/140999980}{Fixed-parameter tractable canonization and isomorphism test for graphs of bounded treewidth}.
+\emph{SIAM Journal on Computing} 46 (2017), 161--189.
+Full version, \arxiv{1404.0818v2}.
+
+\bibitem{minor}
+Daniel Lokshtanov, Marcin Pilipczuk, Micha{\l} Pilipczuk and Saket Saurabh.
+\href{https://doi.org/10.1145/3519935.3520076}{Fixed-parameter tractability of graph isomorphism in graphs with an excluded minor}.
+\emph{STOC} 2022, 914--923.
+Full version, \arxiv{2210.14638}.
+
+\bibitem{lovasz}
+L\'aszl\'o Lov\'asz.
+\href{https://doi.org/10.1007/978-3-642-68874-4_10}{Submodular functions and convexity}.
+In \emph{Mathematical Programming: The State of the Art}, Springer, 1983, 235--257.
+
+\bibitem{mathlib}
+The mathlib Community.
+\href{https://doi.org/10.1145/3372885.3373824}{The Lean mathematical library}.
+\emph{CPP} 2020, 367--381.
+
+\bibitem{neuen}
+Daniel Neuen.
+\href{https://doi.org/10.1016/j.cosrev.2026.100918}{Parameterized complexity of graph isomorphism testing}.
+\emph{Computer Science Review} 60 (2026), Article~100918.
+
+\bibitem{oum}
+Sang-il Oum.
+\href{https://doi.org/10.1002/jgt.20280}{Rank-width is less than or equal to branch-width}.
+\emph{Journal of Graph Theory} 57 (2008), 239--244.
+
+\bibitem{os}
+Sang-il Oum and Paul Seymour.
+\href{https://www.sciencedirect.com/science/article/pii/S0095895605001528}{Approximating clique-width and branch-width}.
+\emph{Journal of Combinatorial Theory, Series B} 96 (2006), 514--528.
+
+\bibitem{ost}
+Sang-il Oum and Paul Seymour. Testing branch-width.
+\emph{Journal of Combinatorial Theory, Series B} 97 (2007), 385--393.
+
+\bibitem{rs}
+Neil Robertson and Paul D. Seymour.
+Graph minors. X. Obstructions to tree-decomposition.
+\emph{Journal of Combinatorial Theory, Series B} 52 (1991), 153--190.
+
+\bibitem{sw}
+Pascal Schweitzer and Daniel Wiebking.
+A unifying method for the design of algorithms canonizing combinatorial objects.
+\emph{STOC} 2019, 1247--1258.
+Full version, \arxiv{1806.07466v2}.
+
+\bibitem{siebertz}
+Sebastian Siebertz.
+Definable decompositions for graphs of bounded cliquewidth.
+\arxiv{2611.36387}, 2026.
+
+\bibitem{wiebking}
+Daniel Wiebking. Graph isomorphism in quasipolynomial time
+parameterized by treewidth.
+\emph{ICALP} 2020, Article~103.
+Full version, \arxiv{1911.11257v2}.
+\bibitem{ycz}
+Xuda Ye, Deming Chu and Zhihan Zhang.
+\href{https://xuda-ye-math.github.io/Graph-Isomorphism-Exclude/Paper/main.pdf}{Graph isomorphism with an excluded topological minor}.
+Manuscript, 25 December 2026.
+
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Cut queries, tangles and a first tree}\label{sec:queries}
+
+We give the algorithms used in Lemma~\ref{lem:queries} and show how to find the first rank decomposition.
+Let~$E$ be a partition of the vertex set into~$h$ atoms and let~$\lambda(X)=\rho(\bigcup X)$ for~$X\subseteq E$.
+We may process the atoms in any order.
+The trees and witnesses we find may depend on this order, but the counts, the optimal values and the families of solutions to our queries are independent of it.
+
+We begin with two ways of finding cuts.
+For a minimum cut with prescribed atoms on either side we need only submodularity.
+To count cuts we use a branch tree of width~$w=O(k)$.
+We then explain how to describe a tangle by a short list of sets and how to find these lists.
+The idea is to split the problem until at most~$3^{w+1}$ atoms remain.
+At this point we can afford a search taking time~$h^{O(p)}n^{O(1)}$ for tangles of order~$p\le k+1$.
+Finally, the same splitting procedure and a part of the same search will give us the first tree.
+
+\subsection{Finding a minimum cut}\label{sec:sfm}
+
+For disjoint sets~$P,Q\subseteq E$ we call a set~$Z$ with~$P\subseteq Z\subseteq E\setminus Q$ a \emph{separator} of~$P$ from~$Q$.
+Among all separators of minimum order there is a least and a greatest one by inclusion.
+Indeed, the intersection and the union of two minimum separators are again minimum separators by submodularity.
+Thus we can find the least one by minimizing~$(h+1)\lambda(Z)+|Z|$, and the greatest one by minimizing~$(h+1)\lambda(Z)-|Z|$.
+Fixing the elements of~$P$ and~$Q$ preserves submodularity on the remaining elements.
+
+For completeness we give an elementary version of the projected subgradient method for the Lov\'asz extension~\cite{lovasz,bach}.
+We can carry out the whole computation with integers.
+Let~$f$ be an integer-valued submodular function on~$h\ge 1$ elements with~$|f|\le B$ for a positive integer~$B$.
+In our applications~$B$ is polynomial in~$n$.
+The idea is to test the prefixes of a linear order.
+Whenever we miss a minimum, the changes of~$f$ along the prefixes tell us how to move closer to a minimizer.
+
+Put~$D=4hB^2$ and start with the zero vector~$x$ in~$\{0,\ldots,D\}^h$.
+Order the elements by decreasing coordinate of~$x$ and evaluate~$f$ on all prefixes, including the empty one.
+Let~$g_e$ be the increase in~$f$ when we add~$e$ to the prefix just before~$e$.
+For every set~$A$ we have
+\[
+  g\cdot\mathbf 1_A\le f(A)-f(\varnothing),
+\]
+with equality on the prefixes.
+Indeed, when adding only the elements of~$A$ in the same order, each increase is at least as large by submodularity.
+
+Fix a minimizer~$A_*$ for the analysis.
+The vector~$x$ is the sum of the indicators of the~$D$ prefixes~$\{e:x_e\ge i\}$ for~$1\le i\le D$, allowing repetitions.
+Hence, if every prefix misses the minimum, integrality gives
+\[
+ g\cdot(x-D\mathbf 1_{A_*})\ge D.
+\]
+Replace~$x$ by~$x-g$, bringing each coordinate back to the nearest point of~$[0,D]$ if necessary.
+Since~$|g_e|\le 2B$, the squared distance to~$D\mathbf 1_{A_*}$ decreases by at least~$2D-\|g\|^2\ge D$ whenever we miss the minimum.
+The initial squared distance is at most~$hD^2$.
+Thus it suffices to keep the best prefix seen in~$hD+1$ rounds.
+This takes polynomial time in~$h,B$ and the cost of evaluating~$f$.
+
+\subsection{Counting cuts on a branch tree}\label{sec:cutdp}
+
+Suppose that we wish to count the sides of order at most~$b$.
+We color each atom according to its membership in the side and process a branch tree from the leaves upwards, as in \cite[Lemma~5.3]{hex}.
+At any node we have already seen part of the cut matrix.
+To complete it later we need to remember how its rows and columns can extend to vertices outside the subtree.
+The width of the tree bounds the number of extra coordinates we need for this purpose.
+
+For one atom we try both colors directly.
+Otherwise suppress degree-two vertices and root the tree by subdividing an edge.
+In matrix indices we identify a set of atoms with its union.
+For each subtree with leaf set~$X$, take a matrix~$B_X$ whose columns form a basis of the column space of~$M[X,V\setminus X]$.
+It has at most~$w$ columns.
+If~$X,Y$ are the children of~$Z$, we can compute matrices~$K,L_X,L_Y$ with
+\[
+ M[X,Y]=B_X K B_Y^{\mathsf T},\qquad
+ B_Z|_X=B_X L_X,\qquad B_Z|_Y=B_Y L_Y .
+\]
+Indeed, the columns of~$M[X,Y]$ lie in the column space of~$B_X$, and by symmetry its rows lie in the row space of~$B_Y^{\mathsf T}$.
+The other two identities follow by restricting the columns at~$Z$.
+
+\paragraph{What we keep at a node.}
+Let~$P,Q$ be the two color classes in~$X$.
+We start with the three matrices
+\[
+ C=M[P,Q],\qquad U=B_X|_P,\qquad W=B_X|_Q .
+\]
+Apply invertible row operations to~$(C\ U)$ until its nonzero rows are independent, and delete the zero rows.
+A row deleted in this way will be zero in every completion of the cut after the same operations, since every further column on~$P$ is a linear combination of the columns of~$U$.
+Now do the same for~$(C^{\mathsf T}\ W)$ with the updated~$C$, thus shortening the columns of~$C$.
+This preserves the rank of every completed cut.
+
+Discard a triple as soon as~$\rk C>b$, since~$C$ already gives a lower bound on the final rank.
+Otherwise the shortened matrix~$C$ has at most~$b+w$ rows and at most~$b+w$ columns.
+We can therefore store the triple in~$O((b+w)^2)$ bits.
+
+\paragraph{Combining two nodes.}
+At a leaf the entire atom receives one color.
+At a node with children~$X,Y$ we use their shortened triples to form
+\[
+ \begin{pmatrix}
+ C_X& U_X K W_Y^{\mathsf T}\\
+ U_Y K^{\mathsf T} W_X^{\mathsf T}& C_Y
+ \end{pmatrix},\qquad
+ \binom{U_X L_X}{U_Y L_Y},\qquad
+ \binom{W_X L_X}{W_Y L_Y}.
+\]
+These are the matrices we would get by first combining the original triples and then applying the operations from both children.
+We shorten once more.
+At the root the rank of~$C$ is exactly the order of the chosen side.
+
+Fixing the pivot choices in the elimination gives each admissible coloring a unique computation.
+We multiply the counts of the two children and add the products giving the same triple.
+There are~$2^{O((b+w)^2)}$ triples, and for~$b=O(k)$ this gives the desired time bound.
+
+\paragraph{Several cuts and weights.}
+For a fixed number of cuts we keep one triple per cut and allow only the prescribed patterns of colors at each leaf.
+We can keep the partial sums of the bounded integer weights in Lemma~\ref{lem:queries} as further entries of the state.
+For optimization we keep the largest sum attained at each state, using lexicographic order for a fixed number of scores.
+We may clear denominators since the bit length of their product is at most the sum of their bit lengths.
+The counts themselves need only~$O(h)$ bits.
+Finally, at the root we may impose conditions and add penalties depending on the exact orders of the cuts.
+All these operations take time~$\cost$.
+
+\subsection{Short descriptions of tangles}
+
+Fix an order~$p\ge 1$ and call a set \emph{low} if its order is less than~$p$.
+Recall from Section~\ref{sec:tangles} that the complement of a big side is small and that every low subset of the union of two small sides is small.
+
+To recognize a big side it suffices to find in it a set that fits into no small side.
+To find a short list of such witnesses, we imagine that someone has colored the atoms with two colors and lets us ask for the color of one atom at a time.
+We shall ask at most~$2p-1$ questions before one of the two colors gives us a witness.
+This is the idea of~\cite[Lemma~5.1]{hex}.
+
+\begin{lemma}\label{lem:witness}
+Every tangle of order~$p\ge1$ has a list of at most~$4^p$ witnesses, each of size at most~$p$, such that a low side is big if and only if it contains a witness.
+\end{lemma}
+\begin{proof}
+For~$F\subseteq E$ let~$r(F)$ be the minimum order of a small side containing~$F$, with value~$p$ if there is none.
+For~$r(F)<p$ there is a largest such minimizer~$L(F)$.
+Indeed, the intersection of two minimizers has order at least~$r(F)$, as otherwise it would be a small side of smaller order containing~$F$.
+By submodularity their union has order at most~$r(F)$, so it is small and is again a minimizer.
+It follows that adding any element outside~$L(F)$ to~$F$ strictly increases~$r(F)$.
+
+Let~$F_0,F_1$ be the sets of atoms of each color seen so far.
+Initially both are empty.
+While both values are below~$p$, choose an atom outside~$L(F_0)\cup L(F_1)$.
+Such an atom exists because two small sides cannot cover~$E$.
+Ask for its color~$i$ and add it to~$F_i$.
+Each answer increases one of the two values.
+Within~$2p-1$ questions one value reaches~$p$, and we record the corresponding set.
+It has at most~$p$ elements.
+
+Take the list over all leaves of this binary decision tree.
+Every two-coloring gives a monochromatic witness, and no small side contains a witness.
+Applying this to the two sides of each low cut proves the lemma.
+\end{proof}
+
+We will use the same decision tree on a subset~$D$ of the ground set.
+In place of the small sides we may use any family of low subsets of~$D$ containing the empty set, closed under taking low subsets of the union of two members, with no two members covering~$D$.
+For every two-coloring of~$D$, the proof gives a monochromatic set that lies in no member of the family.
+
+We also need to bound the number of lists we have to compute.
+The following argument explains why we can count tangles by contracting sides of a cut.
+To \emph{contract} a set~$B$ we replace it by one atom~$\beta$, called a marker, and evaluate orders by expanding~$\beta$ back to~$B$.
+If enough of~$B$ lies on one side of a cut, we can move all of~$B$ to that side.
+More precisely, for~$E=A\mathbin{\dot\cup}B=S\mathbin{\dot\cup}T$, submodularity gives
+\begin{equation}\label{eq:move-marker}
+ \lambda(S\cap B)\ge\lambda(B)
+ \quad\Longrightarrow\quad
+ \lambda(T\cap A)=\lambda(S\cup B)\le\lambda(S).
+\end{equation}
+If~$B$ is small and both~$S$ and~$S\cup B$ are low, then~$S\cup B$ has the same orientation as~$S$.
+A big side stays big on passing to a low superset, and the low union of two small sides is small.
+
+We shall use this observation to show that there are only linearly many tangles of any one order.
+The point is that we can still tell two tangles apart after a contraction, provided they both see the contracted side as small.
+
+\begin{lemma}\label{lem:number}
+At any fixed order there are at most~$h-2$ tangles on~$h\ge3$ atoms, and at most one tangle on one or two atoms.
+\end{lemma}
+\begin{proof}
+The cases~$h\le 2$ and~$p=0$ follow from the definition.
+If we have two or more tangles, choose a cut~$(A,B)$ of least order~$j$ among all cuts distinguishing two of them.
+Each side has at least two atoms.
+In any division of~$B$ into two parts, one part has order at least~$j$.
+Otherwise a tangle choosing~$B$ big must choose one part big, whereas a tangle choosing~$B$ small chooses both parts small.
+This contradicts the choice of~$j$.
+
+The tangles choosing~$B$ small restrict to tangles after contracting~$B$.
+Indeed, the marker is small and intersections of big sides stay nonempty.
+For every low cut~$(S,T)$ one of its sides, say~$S$, satisfies the premise of~\eqref{eq:move-marker} by the preceding observation.
+Hence we can recover the orientation of~$S$ from that of~$S\cup B$ in the restriction.
+The restriction is therefore injective.
+For the other tangles we contract~$A$ instead.
+Induction on the two smaller ground sets gives at most~$(|A|-1)+(|B|-1)=h-2$ tangles in total.
+\end{proof}
+
+\subsection{Splitting a large set of atoms}\label{sec:titanic}
+
+We would like to use contractions even before we know the tangles.
+For this we need a cut that works for all tangles and allows us to pass a branch tree to each of the two smaller problems.
+Both properties follow from the same condition on the two sides.
+We follow Korhonen and Oum~\cite[Propositions~2.4 and~4.1]{ko}.
+
+A side~$B$ of order~$b$ is \emph{titanic} if three subsets of~$B$ of order less than~$b$ cannot cover~$B$.
+We may equivalently ask that there is no partition into three such sets, allowing empty parts.
+Indeed, whenever two sets overlap, by~\eqref{eq:posi} we can remove their intersection from one of them without increasing its order.
+
+\paragraph{Finding the cut.}
+Suppose~$h>3^{w+1}$.
+Start at an edge of the given tree with at least~$h/3$ atoms on either side.
+Such an edge exists by the argument of Lemma~\ref{lem:round} with all leaves marked.
+If one side admits a partition as above, replace it by its largest part and take the new complement as the other side.
+We can find such a partition by the algorithm of Section~\ref{sec:cutdp} with three cuts.
+Each atom of the side must occur in exactly one of the three sets, and all other atoms must occur in none.
+If the count is positive we fix one membership bit at a time, keeping the count positive.
+
+Each step strictly lowers the order, and the size of the smaller side drops by at most a factor of three.
+Hence after at most~$w$ steps we have a cut~$(A,B)$ of order~$b\le w$ with both sides titanic and each of size at least~$h/3^{w+1}>1$.
+
+\paragraph{Where to put the marker.}
+We show that any branch tree of width~$t$ on~$E$ gives a tree of width at most~$t$ on~$A\cup\{\beta\}$, where~$\beta$ stands for~$B$.
+We keep~$t$ separate from~$w$ since we will later ask whether a tree of smaller width exists.
+
+Consider a side~$X$ at an edge of the tree.
+If we put~$\beta$ outside the corresponding branch, then~$X$ becomes~$X\setminus B$.
+Thus whenever~$\lambda(X\setminus B)>\lambda(X)$ we require the marker to lie in that branch.
+By~\eqref{eq:posi} this implies~$\lambda(B\setminus X)<b$.
+Two required branches cannot be disjoint, since then the two sets left in~$B$ after removing the respective branches would cover~$B$.
+
+All required branches therefore contain a common node~$s$.
+To see this, root the tree at any internal node.
+In each required branch mark its node closest to the root, and let~$s$ be a deepest marked node.
+If another required branch meets the one giving~$s$ at a node~$u$, the two marks lie on the path from the root to~$u$.
+Hence~$s$ lies in the other branch as well.
+A single leaf can never be required, so~$s$ is internal.
+If there are no requirements we take any internal node.
+
+For every branch~$X$ incident with~$s$ we now have~$\lambda(X\setminus B)\le\lambda(X)\le t$.
+The at most three sets~$X\setminus B$ cover~$A$, so one of them has order at least~$b$.
+In particular~$b\le t$.
+Similarly, for some incident branch~$X$ we have~$\lambda(X\cap B)\ge b$.
+We may put the marker on either side of this edge, since~\eqref{eq:move-marker} also gives~$\lambda(X\cup B)\le\lambda(X)$.
+Subdivide the edge and attach the marker as a leaf there.
+Both halves of the edge meet the width bound, and the marker edge has order~$b$.
+All other edges place the marker on the side containing~$s$.
+We finish by taking the minimal subtree on the new leaf set and suppressing degree-two vertices.
+
+By symmetry we obtain the other tree as well.
+Conversely, given trees for both contractions, delete the two marker leaves and join their former neighbors.
+The new edge has order~$b$ and all other edge orders stay the same.
+Hence the original problem admits a tree of width at most~$t$ if and only if both smaller problems do.
+The quantity~$h-2$ is positive in both subproblems and additive, so the whole recursion has linear size.
+
+\subsection{Lifting the tangles}\label{sec:lift}
+
+Suppose now that we have found the tangles of order~$p$ on both contractions.
+We explain how to recover all tangles on~$E$, following~\cite[Lemma~5.1]{hex}.
+We first describe the operation on a single cut and then carry it out on the short lists of witnesses.
+
+Consider a tangle on~$A\cup\{\beta\}$ and a cut~$(S,T)$ of~$E$ of order~$q<p$.
+We may place~$\beta$ on the side~$S$ if~$\lambda(S\cap B)\ge b$, and similarly for~$T$.
+At least one placement is possible since~$B$ is titanic.
+Placing~$\beta$ on~$S$ gives a cut of order at most~$q$ by~\eqref{eq:move-marker}.
+Give~$S$ the orientation of~$(S\cap A)\cup\{\beta\}$ and~$T$ that of~$T\cap A$, as illustrated in Figure~\ref{fig:lift}.
+
+\begin{center}
+\begin{minipage}{\linewidth}
+\captionsetup{type=figure}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,text=ink,
+    box/.style={draw=ink,line width=.55pt},
+    cut/.style={draw=rust,line width=1.1pt},
+    cutarrow/.style={-{Stealth[length=2mm]},draw=ink,line width=.65pt}]
+  \fill[pale] (0,1) rectangle (4,2);
+  \fill[teal!17] (2,1) rectangle (4,2);
+  \draw[box] (0,0) rectangle (4,2);
+  \draw[ink,dashed] (2,0)--(2,2);
+  \draw[cut] (0,1)--(4,1);
+  \node at (1,1.5) {$S\cap A$};
+  \node[text=teal] at (3,1.5) {$S\cap B$};
+  \node at (1,.5) {$T\cap A$};
+  \node at (3,.5) {$T\cap B$};
+  \node at (2,-.37) {Original cut};
+  \draw[cutarrow] (4.22,1)--(4.93,1);
+  \begin{scope}[xshift=5.15cm]
+    \fill[pale] (0,1) rectangle (2,2);
+    \fill[teal!17] (2,0) rectangle (4,2);
+    \draw[box] (0,0) rectangle (4,2);
+    \draw[ink,dashed] (2,1)--(2,2);
+    \draw[cut] (0,1)--(2,1)--(2,0);
+    \node at (1,1.5) {$S\cap A$};
+    \node at (1,.5) {$T\cap A$};
+    \node[text=teal] at (3,1) {$B$};
+    \node at (2,-.37) {Move all of~$B$ to~$S$};
+  \end{scope}
+  \draw[cutarrow] (9.37,1)--(10.08,1);
+  \begin{scope}[xshift=10.3cm]
+    \fill[pale] (0,1) rectangle (3.4,2);
+    \draw[box] (0,0) rectangle (3.4,2);
+    \draw[cut] (0,1)--(3.4,1);
+    \node at (1,1.5) {$S\cap A$};
+    \node[draw=teal,circle,fill=teal!17,inner sep=2pt] at (2.65,1.5) {$\beta$};
+    \node at (1.7,.5) {$T\cap A$};
+    \node at (1.7,-.37) {Contract~$B$};
+  \end{scope}
+\end{tikzpicture}
+
+\caption{If~$\lambda(S\cap B)\ge b$, we may move the cut across~$T\cap B$ without increasing its order.
+We read the orientation from the cut on the right.}
+\label{fig:lift}
+\end{minipage}
+\end{center}
+
+\paragraph{Does the choice matter?}
+If~$q<b$ and we may place~$\beta$ on~$S$, then~$\lambda(T\cap A)\le q<b$.
+Since~$A$ is titanic, we must have~$\lambda(S\cap A)\ge b$.
+Applying~\eqref{eq:move-marker} with~$A$ and~$B$ exchanged gives~$\lambda(T\cap B)\le q<b$.
+Thus the placement is unique and the same side works for both contractions.
+
+If both placements are possible, then~$b\le q<p$, so the marker is a small singleton.
+Moving it from one side to the other keeps both sides low and preserves their orientations by the rule for the union of two small sides.
+
+\paragraph{Why the lift is a tangle.}
+For a low singleton in~$A$ we may put the marker outside the singleton.
+A low singleton in~$B$ becomes either empty or a low singleton.
+Thus no singleton is big.
+Suppose that three big sides of~$E$ have empty intersection.
+The three corresponding big sides after contraction can meet only in~$\beta$.
+Each of them must therefore contain~$\beta$ for every allowed placement.
+For each of our three sides~$S$ this means~$\lambda(B\setminus S)<b$.
+But these three sets~$B\setminus S$ cover~$B$, contradicting titanicity.
+
+\paragraph{Why we find every tangle.}
+Take any tangle on~$E$.
+Since two big sides must meet, we can name the sides of our cut so that~$B$ contains no big side.
+Restrict the tangle to the cuts respecting~$B$.
+This gives a tangle on~$A\cup\{\beta\}$, since~$B$ is small whenever it is low.
+
+Consider again the placement on~$S$ in the picture.
+The other side~$T$ loses~$T\cap B$.
+This lost part is contained in a small side.
+Indeed, if~$b<p$, we may take~$B$ itself.
+If~$b\ge p$, then~$q<b$ and we saw above that~$\lambda(T\cap B)\le q$.
+In this case~$T\cap B$ itself is small by our choice of~$B$.
+Consequently~$T$ is small if and only if~$T\cap A$ is small, as both sets are low.
+Lifting the restriction thus gives back the original tangle.
+
+\paragraph{Replacing a marker in a witness.}
+We need a short list of sets that tell us where to put~$\beta$.
+For~$b>0$ run the decision tree of Lemma~\ref{lem:witness} on~$B$ with the family of all subsets of~$B$ of order less than~$b$.
+No two of them cover~$B$, and the required minima with prescribed elements are computed by Section~\ref{sec:sfm}.
+For~$b=0$ use the single set~$\varnothing$.
+In either case we obtain at most~$4^b$ sets, which we call certificates.
+In any division of~$B$ one part contains a certificate, and every part containing a certificate has order at least~$b$.
+
+In the list for the contracted tangle keep each witness without the marker.
+For each witness containing~$\beta$ replace~$\beta$ by each certificate in turn.
+A low side containing one of the new witnesses is big, since we may place the marker there.
+The unchanged witnesses work for either allowed placement.
+Conversely, on any low cut put the marker on a side containing a certificate.
+The big side after contraction contains a witness, which gives one of our listed witnesses in the original big side.
+
+The new list has length at most~$4^{p+b}$.
+We shorten it at once by running Lemma~\ref{lem:witness} again.
+Indeed, a low set is small precisely when it avoids some listed witness.
+To compute~$r(F)$ and~$L(F)$, find the greatest minimum separator of~$F$ from each listed witness disjoint from~$F$.
+Among the low results take one of least order and then greatest size, using~$r(F)=p$ if there is none.
+This finds~$L(F)$ whenever it exists, since~$L(F)$ avoids some witness and is the largest small minimizer.
+
+Finally, two lists describe different tangles precisely when some witness from one list can be separated from some witness of the other by a cut of order below~$p$.
+We test this by minimum separators and remove duplicates.
+Hence at every step we pass on at most the number of lists in Lemma~\ref{lem:number}, each of length at most~$4^p$.
+
+\subsection{Finding tangles on a small set of atoms}\label{sec:closure}
+
+It remains to start the recursion when~$h\le 3^{w+1}$.
+We first decide whether there is a tangle of order~$p\ge1$ in which a given list of low sets is small.
+We give the argument in terms of the closure rule for small sides, using the duality lemma of Robertson and Seymour~\cite{rs} in the form given by Grohe and Schweitzer~\cite[Lemma~2.11]{gs-tangle}.
+As in the branch-width algorithm of Oum and Seymour~\cite{ost}, we shall store only a small number of sets.
+This will also allow us to construct a tree in Section~\ref{sec:width}.
+
+Start with the prescribed sets, the empty set and all low singletons.
+Whenever we have two sets, add every low subset of their union.
+We claim that the desired tangle exists if and only if this rule never gives us~$E$.
+One direction is clear, since all sets we obtain must be small.
+For the other direction it helps to look at the way a set was obtained.
+
+\paragraph{Making a derivation exact.}
+We can write a derivation as a binary tree of low sets.
+The leaves are starting sets and every internal node is covered by its two children.
+We would like the children to form a disjoint union of their parent.
+We can achieve this while allowing the root to grow and the leaves to shrink.
+We use two simple changes.
+\begin{itemize}
+\item If two children overlap, remove their intersection from one of them without increasing its order, as allowed by~\eqref{eq:posi}.
+Their union stays the same, and the smaller child is still covered by its own children if it has any.
+\item If a child~$Y$ extends outside its parent~$Z$, shrink it to~$Y\cap Z$ whenever this does not increase its order.
+Otherwise~$\lambda(Y\cup Z)<\lambda(Z)$ by~\eqref{eq:sub}, so we enlarge~$Z$ to~$Y\cup Z$.
+Its children still cover it, and the enlarged set helps to cover its own parent.
+\end{itemize}
+Each change decreases the sum of all orders, or keeps that sum fixed and decreases the sum of all sizes.
+Hence we reach an exact tree.
+We may drop empty branches and suppress unary nodes.
+
+\paragraph{Extending the small sides to a tangle.}
+Suppose our closure omits~$E$.
+Enlarge it to a maximal closed family~$\mathcal D$ of low sets omitting~$E$.
+It contains at most one side of each low cut.
+If some cut is still undecided, take a minimal side~$X$ of such a cut.
+Every proper low subset of~$X$ is already decided.
+It must belong to~$\mathcal D$, since otherwise its complement would belong to~$\mathcal D$ and force~$E\setminus X$ by closure.
+
+By maximality there is a derivation of~$E$ from~$\mathcal D$ together with~$X$.
+Make it exact.
+Every leaf now belongs to~$\mathcal D$ or equals~$X$, since the leaves could only shrink.
+Some leaf is~$X$, as otherwise~$\mathcal D$ would contain~$E$, and there is only one such leaf since~$X$ is nonempty and the leaves are disjoint.
+
+Follow the path from the root to this leaf.
+At each step the sibling of the next node belongs to~$\mathcal D$, as its whole subtree uses only leaves in~$\mathcal D$.
+Starting with the empty set, add these siblings one by one.
+Their union so far is always the complement of the current path node and hence low.
+By closure we obtain~$E\setminus X\in\mathcal D$, a contradiction.
+Thus every low cut is decided.
+Three members of~$\mathcal D$ cannot cover~$E$, since the first two would force the complement of the third.
+We have found the desired tangle.
+
+\paragraph{A table of minimum separators.}
+Even on~$3^{w+1}$ atoms there may be too many low sets to write down.
+We group them into families, each described by at most~$2p$ atoms.
+For every disjoint pair~$P,Q$ of size at most~$p$ each, let~$\mathcal L(P,Q)$ consist of all minimum separators of~$P$ from~$Q$.
+Keep only the families of order below~$p$.
+
+Every low set~$X$ lies in one of these families.
+To see this, put~$i=\lambda(X)$ and start with~$P=\varnothing$.
+As long as
+\[
+             \min_{P\subseteq Z\subseteq X}\lambda(Z)<i,
+\]
+the greatest minimizer is a proper subset of~$X$.
+Add to~$P$ an atom of~$X$ outside this minimizer.
+This strictly increases the minimum, so after at most~$i$ steps we reach~$i$.
+Do the same in~$E\setminus X$ to obtain~$Q$.
+For any separator~$Z$ of~$P$ from~$Q$, both~$X\cap Z$ and the complement of~$X\cup Z$ have order at least~$i$.
+Hence
+\[
+ \lambda(Z)\ge\lambda(X\cap Z)+\lambda(X\cup Z)-\lambda(X)
+             \ge i.
+\]
+Thus~$X\in\mathcal L(P,Q)$.
+
+Keep one slot per family, initially empty.
+When we insert a member of the family into an occupied slot, take its union with the old value.
+This is again a member of the family.
+Put each starting set into a slot for a family containing it.
+We now repeat the following operation until no slot changes.
+
+Take two occupied slots, possibly the same, with values~$U,V$, and a target family~$\mathcal L(P,Q)$.
+Insert the greatest member of this family contained in~$U\cup V$, if there is one.
+We find it by requiring the separator to lie in~$U\cup V$ and checking that the minimum order stays the same.
+
+Every value in the table is derivable, since unions within one family stay low.
+Conversely, when the table stops changing, every derivable set lies inside a slot value.
+This follows by induction on its derivation, using at the last step a target family containing the set.
+Thus the closure contains~$E$ precisely when some slot holds~$E$.
+For~$h\ge2$ there are~$h^{O(p)}$ slots, each changing at most~$h+1$ times.
+Even scanning all triples after each change takes only~$h^{O(p)}n^{O(1)}$ time, with an additional polynomial dependence on the length of the prescribed list.
+The one-atom case is immediate.
+
+\paragraph{Using the same table to list tangles.}
+For each family~$\mathcal L(P,Q)$ take its greatest member~$Z(P,Q)$.
+We claim that a tangle is determined by the orientations of these sets.
+In fact we can read off the decision tree of Lemma~\ref{lem:witness} from them.
+
+For~$|F|\le p$ consider all~$Z(F,Q)$ declared small.
+If~$r(F)<p$, the complement of~$L(F)$ contains a witness~$Q$ of size at most~$p$.
+Then~$L(F)$ separates~$F$ from~$Q$, and every low separator of~$F$ from~$Q$ is small.
+It follows that the minimum order is~$r(F)$ and~$Z(F,Q)=L(F)$.
+Thus among the small entries for~$F$ we take one of least order and then greatest size, just as when shortening a list in Section~\ref{sec:lift}.
+If there is none, we put~$r(F)=p$.
+These are all the queries the decision tree needs.
+Fixing the order in which we choose atoms now gives the same witness list for all tangles agreeing on the table, so they are equal.
+
+We now test feasibility with the empty list of prescriptions.
+If a tangle exists, go through the sets~$Z(P,Q)$ in any fixed order.
+At each set we try both orientations, prescribing the corresponding small side and continuing only if our test succeeds.
+Each surviving prefix extends to a tangle, and each complete sequence gives exactly one tangle by the preceding argument.
+Lemma~\ref{lem:number} bounds the number of surviving prefixes at each depth by~$O(h)$.
+Thus the whole search, including the construction of the lists, takes time~$h^{O(p)}n^{O(1)}$, which is within~$\cost$ since~$h\le 3^{w+1}$ and~$p\le k+1$.
+
+\paragraph{Completing the proof of Lemma~\ref{lem:queries}.}
+The splitting recursion has linear size and each lift takes time~$\cost$, since~$b\le w=O(k)$ and we shorten the lists at every step.
+For order zero we simply return the empty tangle.
+
+For a fixed number of orientation requirements we try a witness in each required big side, using the complement when we require a small side.
+In each trial these are just membership constraints in Section~\ref{sec:cutdp}.
+This gives feasibility and optimization.
+For the counts in Section~\ref{sec:metric} we use the cut algorithm directly, since a single side may contain several witnesses.
+
+To list all solutions once each, fix the membership bits in succession and test whether each of the two possible choices extends to a solution.
+To list only the optima we also require the original optimum to be reached.
+Every surviving prefix extends to an output.
+A depth-first traversal therefore costs time~$\cost$ between consecutive outputs, including the time to find the first and to certify that there are no more.
+
+\subsection{Computing the initial rank decomposition}\label{sec:width}
+
+We finish by deriving the graph case of the algorithm of Korhonen and Oum~\cite{ko}.
+So far we have used a tree of small width to split the problem into smaller ones.
+How can we start if we have no tree at all?
+We add one vertex at a time.
+
+To test whether the graph has rank-width at most~$k$, we start with a single edge whose leaves represent the first two vertices.
+Given a tree of width at most~$k$ for the current induced graph, subdivide any edge and attach the next vertex as a leaf.
+Each old cut gains at most one row or column and the new leaf has order at most one.
+We now have a tree of width at most~$w=k+1$.
+By Section~\ref{sec:titanic} we can reduce the question of width at most~$k$ to instances on at most~$3^{w+1}$ atoms.
+
+On each of these instances run the closure computation of Section~\ref{sec:closure} with~$p=k+1$ and no prescribed small sides.
+A tree of width at most~$k$ gives a derivation of~$E$ from low singletons by rooting the tree on an edge.
+Conversely, if we derive~$E$, making the derivation exact gives such a tree.
+It remains to explain how we produce the tree, since expanding a derivation from the table could repeat the same subtree many times.
+
+For each occupied slot with value~$U$ we store a binary partition tree of a \emph{superset} of~$U$, with singleton leaves and all orders at most~$k$.
+We allow a leaf labeled by the empty set for the empty tree.
+The starting sets have such trees.
+When deriving a low subset of the union of two slot values, put that subset at a new root over copies of the two stored trees.
+Make this tree exact by the two changes in Section~\ref{sec:closure}.
+The root can only grow, which explains why we allow supersets, and the leaves can only shrink.
+After dropping empty branches and suppressing unary nodes the tree has at most~$h$ leaves, since they are disjoint singletons.
+We do the same when taking the union with an old slot value.
+
+Each update therefore starts with~$O(h)$ nodes.
+The sum of their orders is~$O(hk)$ and the sum of their sizes is~$O(h^2)$ throughout, so the two changes take only polynomial time.
+At a slot holding~$E$ the root must equal~$E$.
+Suppressing its degree-two root when appropriate gives the desired branch tree.
+We can now join the trees for the contractions as described in Section~\ref{sec:titanic}.
+
+If an induced graph fails the test, the full graph has rank-width greater than~$k$, since restricting a rank decomposition only deletes rows and columns from its cuts.
+We try the widths~$1,2,\ldots$ in turn until we find a decomposition.
+The first successful width is the rank-width~$k$ of~$G$, and the total running time is~\mbox{$\cost$}.
+\end{document}

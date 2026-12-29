@@ -1,0 +1,317 @@
+import Rankwidth
+import Lean
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  for file in ← System.FilePath.readDir "Rankwidth" do
+    if file.path.extension == some "lean" then
+      let some stem := file.path.fileStem | throwError "invalid filename {file.fileName}"
+      let mod := Name.str `Rankwidth stem
+      unless env.header.moduleNames.contains mod do
+        throwError "module missing from Rankwidth.lean imports: {mod}"
+  let allowed := [`propext, `Classical.choice, `Quot.sound]
+  let mut count : Nat := 0
+  let mut checked : Nat := 0
+  for (decl, info) in env.constants do
+    let some idx := env.getModuleIdxFor? decl | continue
+    let mod := env.header.moduleNames[idx.toNat]!
+    unless (`Rankwidth).isPrefixOf mod do continue
+    if info.isUnsafe then
+      throwError "unsafe declaration {decl}"
+    if let .axiomInfo _ := info then
+      throwError "project axiom {decl}"
+    let dependencies ← collectAxioms decl
+    for ax in dependencies do
+      unless allowed.contains ax do
+        throwError "{decl} depends on {ax}"
+    count := count + 1
+    if let .thmInfo _ := info then checked := checked + 1
+  if checked == 0 then throwError "empty audit"
+  logInfo m!"Audited {count} project declarations including {checked} theorem declarations."
+
+#print axioms Rankwidth.cutRank_connectivity
+#print axioms Rankwidth.atom_repair
+#print axioms Rankwidth.common_refinement
+#print axioms Rankwidth.Chosen.active
+#print axioms Rankwidth.reconstruct
+#print axioms Rankwidth.largest_dichotomy
+#print axioms Rankwidth.Displays.glue
+#print axioms Rankwidth.RootFamily.canonizer
+#print axioms Rankwidth.full_labelings
+#print axioms Rankwidth.marker_from_active
+#print axioms Rankwidth.block_transport
+#print axioms Rankwidth.penalty_packing
+#print axioms Rankwidth.sum_balls
+#print axioms Rankwidth.RootFamily.canonization
+#print axioms Rankwidth.extensions_exist
+#print axioms Rankwidth.optimal_extensions
+#print axioms Rankwidth.probe_budget
+#print axioms Rankwidth.temporary_types
+#print axioms Rankwidth.Roles.scan_correct
+#print axioms Rankwidth.template_count
+#print axioms Rankwidth.realize
+#print axioms Rankwidth.Roles.scan_size
+#print axioms Rankwidth.terminal_exists
+#print axioms Rankwidth.minimal_candidates
+#print axioms Rankwidth.Terminal.balanced_subset
+#print axioms Rankwidth.division
+#print axioms Rankwidth.marker_repairs
+#print axioms Rankwidth.marker_count
+#print axioms Rankwidth.partition_valid
+#print axioms Rankwidth.partition_map
+#print axioms Rankwidth.marker_transport
+#print axioms Rankwidth.flat_transport
+#print axioms Rankwidth.largest_transport
+#print axioms Rankwidth.Tangle.comparison
+#print axioms Rankwidth.Weight.winners_bound
+#print axioms Rankwidth.Weight.progress
+#print axioms Rankwidth.Weight.distribution_correct
+#print axioms Rankwidth.Weight.distribution_map
+#print axioms Rankwidth.Weight.enter
+#print axioms Rankwidth.Weight.large_ball
+#print axioms Rankwidth.Metric.cut_sum
+#print axioms Rankwidth.Metric.separated_bound
+#print axioms Rankwidth.Metric.component_small
+#print axioms Rankwidth.Tree.pieces
+#print axioms Rankwidth.Metric.split_active
+#print axioms Rankwidth.Metric.split_classes
+#print axioms Rankwidth.Metric.columns
+#print axioms Rankwidth.Metric.selected_mass
+#print axioms Rankwidth.Metric.part_order
+#print axioms Rankwidth.Metric.residual
+#print axioms Rankwidth.Chosen.passive
+#print axioms Rankwidth.Weight.fair_exists
+#print axioms Rankwidth.Weight.uniform_cut
+#print axioms Rankwidth.Metric.classes
+#print axioms Rankwidth.Metric.metric_split
+#print axioms Rankwidth.Minor.first_exists
+#print axioms Rankwidth.Minor.reuse
+#print axioms Rankwidth.Minor.seed
+#print axioms Rankwidth.Minor.six_probes
+#print axioms Rankwidth.Minor.Complete.lookup_eq
+#print axioms Rankwidth.Assembled.unique
+#print axioms Rankwidth.assemble
+#print axioms Rankwidth.port_records
+#print axioms Rankwidth.port_join
+#print axioms Rankwidth.has_basis
+#print axioms Rankwidth.PortBasis.word_map
+#print axioms Rankwidth.index_bound
+#print axioms Rankwidth.Candidates.select_eq
+#print axioms Rankwidth.binaryPool_eq
+#print axioms Rankwidth.single_map
+#print axioms Rankwidth.Table.output_iso
+#print axioms Rankwidth.RootTables.canonization
+#print axioms Rankwidth.chosen_exists
+#print axioms Rankwidth.central_bound
+#print axioms Rankwidth.Calls.tangles
+#print axioms Rankwidth.Calls.linear
+#print axioms Rankwidth.PortBasis.functional_codes
+#print axioms Rankwidth.order_tests
+#print axioms Rankwidth.flatOrders_bound
+#print axioms Rankwidth.suitable_step
+#print axioms Rankwidth.choice_map
+#print axioms Rankwidth.cells_map
+#print axioms Rankwidth.ValidCells.partition
+#print axioms Rankwidth.Plan.heavy
+#print axioms Rankwidth.plan_light
+#print axioms Rankwidth.terminal_call
+#print axioms Rankwidth.PiecesOf.support
+#print axioms Rankwidth.Instance.inner
+#print axioms Rankwidth.Instance.middle
+#print axioms Rankwidth.schedule_exists
+#print axioms Rankwidth.lift_prediction
+#print axioms Rankwidth.root_schedule
+#print axioms Rankwidth.repair_cells
+#print axioms Rankwidth.cover_cells
+#print axioms Rankwidth.nextCell_map
+#print axioms Rankwidth.children_map
+#print axioms Rankwidth.suitable_recursion
+#print axioms Rankwidth.fill_plan
+#print axioms Rankwidth.fill_terminal
+#print axioms Rankwidth.Probe.stored_correct
+#print axioms Rankwidth.Probe.winners_full
+#print axioms Rankwidth.port_join_listed
+#print axioms Rankwidth.Roles.found_iff
+#print axioms Rankwidth.Probe.compression_iff
+#print axioms Rankwidth.Probe.scan_minimum
+#print axioms Rankwidth.Probe.actual_map
+#print axioms Rankwidth.Probe.Offer.Best.read
+#print axioms Rankwidth.Probe.Offer.description_bound
+#print axioms Rankwidth.Probe.Offer.selected_iff
+#print axioms Rankwidth.Probe.Offer.winner_exists
+#print axioms Rankwidth.Probe.Offer.winner_map
+#print axioms Rankwidth.Probe.Offer.winner_unique
+#print axioms Rankwidth.Table.decorated_size
+#print axioms Rankwidth.Children.options_map
+#print axioms Rankwidth.Rebuild.unique
+#print axioms Rankwidth.Children.result_exists
+#print axioms Rankwidth.Children.result_eq
+#print axioms Rankwidth.Children.many_map
+#print axioms Rankwidth.CoverSplit.input
+#print axioms Rankwidth.Metric.Split.input
+#print axioms Rankwidth.Used.join_map
+#print axioms Rankwidth.CoverSplit.join
+#print axioms Rankwidth.Metric.Split.join
+#print axioms Rankwidth.PieceTable.combine_map
+#print axioms Rankwidth.PieceTable.best_map
+#print axioms Rankwidth.Bank.run_map
+#print axioms Rankwidth.Bank.merge_map
+#print axioms Rankwidth.MarkerOrder.lists_bound
+#print axioms Rankwidth.MarkerOrder.follows
+#print axioms Rankwidth.Bank.swept_map
+#print axioms Rankwidth.Bank.markers_map
+#print axioms Rankwidth.Bank.small_map
+#print axioms Rankwidth.Bank.groups_map
+#print axioms Rankwidth.Bank.cover_map
+#print axioms Rankwidth.Bank.stage_map
+#print axioms Rankwidth.Bank.solve_map
+#print axioms Rankwidth.Metric.FarRule.onAtoms_sound
+#print axioms Rankwidth.Metric.FarRule.onAtoms_map
+#print axioms Rankwidth.Metric.shade_map
+#print axioms Rankwidth.Trial.valid_exists
+#print axioms Rankwidth.Trial.valid_iff
+#print axioms Rankwidth.Trial.run_map
+#print axioms Rankwidth.Trial.minimum_map
+#print axioms Rankwidth.Terminal.evaluate_map
+#print axioms Rankwidth.Terminal.orientation
+#print axioms Rankwidth.PiecesOf.lift_map
+#print axioms Rankwidth.Schedule.eval
+#print axioms Rankwidth.Evaluation.respects
+#print axioms Rankwidth.width_spec
+#print axioms Rankwidth.Iso.width_eq
+#print axioms Rankwidth.computed_exists
+#print axioms Rankwidth.computed_map
+#print axioms Rankwidth.hierarchy
+#print axioms Rankwidth.canonization
+#print axioms Rankwidth.Metric.shade_reduced
+#print axioms Rankwidth.Trial.join_of_rows
+#print axioms Rankwidth.Trial.cover_run
+#print axioms Rankwidth.Trial.list_bound
+#print axioms Rankwidth.Trial.budget_bound
+#print axioms Rankwidth.Trial.reduced_minimum
+#print axioms Rankwidth.CutDP.trim
+#print axioms Rankwidth.CutDP.key_count
+#print axioms Rankwidth.CutDP.Realizes.same
+#print axioms Rankwidth.CutDP.Batch.run_exists
+#print axioms Rankwidth.CutDP.Batch.Run.work
+#print axioms Rankwidth.CutDP.Batch.Run.answer
+#print axioms Rankwidth.CutDP.Batch.Run.count_bound
+#print axioms Rankwidth.atom_branch
+#print axioms Rankwidth.Instance.cut_queries
+#print axioms Rankwidth.CutDP.Joint.Run.work
+#print axioms Rankwidth.CutDP.Joint.Run.answer_eq
+#print axioms Rankwidth.CutDP.Joint.query
+#print axioms Rankwidth.ClosedSides.list
+#print axioms Rankwidth.Tangle.witness_list
+#print axioms Rankwidth.Tangle.restrict_injective
+#print axioms Rankwidth.Tangle.number
+#print axioms Rankwidth.Tangle.catalogue
+#print axioms Rankwidth.Derivation.exact_superset
+#print axioms Rankwidth.exact_width
+#print axioms Rankwidth.tangle_duality
+#print axioms Rankwidth.Connectivity.slot
+#print axioms Rankwidth.Slots.Steps.result
+#print axioms Rankwidth.Slots.small_cost
+#print axioms Rankwidth.Slots.feasibility
+#print axioms Rankwidth.Slots.determined
+#print axioms Rankwidth.Slots.oracle
+#print axioms Rankwidth.Slots.Oracle.witnesses
+#print axioms Rankwidth.Slots.test_prefix
+#print axioms Rankwidth.Slots.output
+#print axioms Rankwidth.Titanic.split
+#print axioms Rankwidth.Titanic.certs
+#print axioms Rankwidth.Titanic.lift
+#print axioms Rankwidth.Titanic.all_lifts
+#print axioms Rankwidth.Titanic.lift_witnesses
+#print axioms Rankwidth.Slots.free_iff
+#print axioms Rankwidth.Slots.outside_iff
+#print axioms Rankwidth.Titanic.width_iff
+#print axioms Rankwidth.Titanic.plan_exists
+#print axioms Rankwidth.Titanic.Plan.correct
+#print axioms Rankwidth.CutDP.Joint.Run.tally_eq
+#print axioms Rankwidth.CutDP.Joint.tally_cap
+#print axioms Rankwidth.Titanic.cover_query
+#print axioms Rankwidth.Titanic.nested_order
+#print axioms Rankwidth.Instance.tangle_query
+#print axioms Rankwidth.WidthTest.decide_width
+#print axioms Rankwidth.Weight.intermediate
+#print axioms Rankwidth.Weight.bits_bound
+#print axioms Rankwidth.CutDP.Joint.Run.mass_count
+#print axioms Rankwidth.CutDP.Joint.Run.optimizes
+#print axioms Rankwidth.CutDP.Joint.oriented
+#print axioms Rankwidth.Listing.split_walk
+#print axioms Rankwidth.Listing.Walk.exact
+#print axioms Rankwidth.Listing.Walk.wait_bound
+#print axioms Rankwidth.Listing.Walk.total
+#print axioms Rankwidth.CutDP.Joint.goals_query
+#print axioms Rankwidth.CutDP.Joint.enumerate
+#print axioms Rankwidth.SFM.Chain.lower
+#print axioms Rankwidth.SFM.Chain.gap
+#print axioms Rankwidth.SFM.minimize
+#print axioms Rankwidth.SFM.Search.least
+#print axioms Rankwidth.Slots.greatest_search
+#print axioms Rankwidth.Metric.fair_count
+#print axioms Rankwidth.Metric.distances
+#print axioms Rankwidth.Metric.DistanceRule.evaluate
+#print axioms Rankwidth.Bank.shared_piece
+#print axioms Rankwidth.Trial.use_jobs
+#print axioms Rankwidth.Trial.job_run
+#print axioms Rankwidth.Trial.family_run
+#print axioms Rankwidth.Terminal.tally
+#print axioms Rankwidth.Schedule.meter
+#print axioms Rankwidth.root_cost
+#print axioms Rankwidth.LabelCost.marked_pays
+#print axioms Rankwidth.LabelCost.all_pairs
+#print axioms Rankwidth.LabelCost.output
+#print axioms Rankwidth.LabelCost.bound
+#print axioms Rankwidth.counted_canonization
+#print axioms Rankwidth.CutDP.Joint.work_exists
+#print axioms Rankwidth.CutDP.Joint.Run.volume_bound
+#print axioms Rankwidth.CutDP.Joint.Run.coefficient_bound
+#print axioms Rankwidth.CutDP.Joint.Run.degree
+#print axioms Rankwidth.CutDP.Joint.Run.support_size
+#print axioms Rankwidth.Metric.restricted_query
+#print axioms Rankwidth.SFM.local_search
+#print axioms Rankwidth.MarkerOrder.real_code
+#print axioms Rankwidth.MarkerOrder.realize_code
+#print axioms Rankwidth.MarkerOrder.build
+#print axioms Rankwidth.Bank.all_cost
+#print axioms Rankwidth.Bank.repairs_cost
+#print axioms Rankwidth.Bank.run_cost
+#print axioms Rankwidth.Bank.merge_cost
+#print axioms Rankwidth.Bank.order_budget
+#print axioms Rankwidth.Bank.stage_cost
+#print axioms Rankwidth.Bank.small_cost
+#print axioms Rankwidth.Bank.Shared.circuit
+#print axioms Rankwidth.Bank.local_bound
+#print axioms Rankwidth.Bank.detailed_piece
+#print axioms Rankwidth.table_canonization
+#print axioms Rankwidth.High.read_catalog
+#print axioms Rankwidth.High.fits
+#print axioms Rankwidth.High.start_run
+#print axioms Rankwidth.High.survey_run
+#print axioms Rankwidth.High.enumerate
+#print axioms Rankwidth.High.pair_walk
+#print axioms Rankwidth.High.side_walk
+#print axioms Rankwidth.High.vote_run
+#print axioms Rankwidth.High.distribute
+#print axioms Rankwidth.High.metric_run
+#print axioms Rankwidth.High.screen
+#print axioms Rankwidth.High.screen_bound
+#print axioms Rankwidth.High.explore
+#print axioms Rankwidth.High.prepare
+#print axioms Rankwidth.High.markers
+#print axioms Rankwidth.High.node_search
+#print axioms Rankwidth.High.scout
+#print axioms Rankwidth.High.piece_run
+#print axioms Rankwidth.High.block_bound
+#print axioms Rankwidth.High.attempt
+#print axioms Rankwidth.High.contest
+#print axioms Rankwidth.High.dispatch
+#print axioms Rankwidth.High.Descent.forget
+#print axioms Rankwidth.High.descend
+#print axioms Rankwidth.High.root
+#print axioms Rankwidth.High.extensions
+#print axioms Rankwidth.High.output
+#print axioms Rankwidth.high_level_canonization
